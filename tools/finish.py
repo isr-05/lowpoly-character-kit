@@ -1,7 +1,7 @@
 """色を置いて、完成ファイル（.glb）を書き出す。
 
 python tools/finish.py 名前             （--no-turn を付けると、動画を作らないぶん速い）
-形が不合格のときは、書き出さずに止まる。
+形かお手本の絵が不合格のときは、書き出さずに止まる。
 characters/名前/ にできる物:
   名前.glb              完成した立体。色画像も中に入っている（調べ終わるまでは 名前.part.glb）
   finished.png          できあがりの図。上の段は色、下の段は面の線つき。書き出した .glb を読み直して描く
@@ -33,7 +33,9 @@ def main(name, turn=True):
     from PIL import Image
     import check, glb, painter, render, sheet
     d = kit.folder(name); b = kit.shape(d); m = kit.mesh(b); title = d.name
-    if wrong := check.problems(d, b)[0]: kit.stop("形が不合格なので、書き出していない。先に直す: " + "。".join(wrong))
+    wrong, notes, _ = check.problems(d, b); s = sheet.Sheet(d, b) if (d / "reference.png").is_file() else None
+    if wrong := wrong + (s.bad if s else []): kit.stop(f"形かお手本の絵が不合格なので、書き出していない。python tools/check.py {title} を動かし、画面に出た理由と、新しくできた図を見て直す: " + "。".join(wrong))
+    for t in notes: print(f"注意: {t}")
     try:
         uv, tex = painter.paint(b, kit.module(d / "paint.py").paint)
     except Exception as e:
@@ -58,13 +60,14 @@ def main(name, turn=True):
     kit.save(kit.row(im[10:14]), d / "finished_face.png")
     if turn:
         g = [Image.fromarray(x).quantize(256, method=Image.Quantize.FASTOCTREE) for x in im[14:]]; g[0].save(d / "finished_turn.gif", save_all=True, append_images=g[1:], duration=80, loop=0)
-    if (d / "reference.png").is_file():
+    if s:
+        s.compare(m, d / "finished_compare.png")
+        if s.ref is not None: tint(s, uv2, tex2)
+    if not bad:
         try:
-            s = sheet.Sheet(d, b); s.compare(m, d / "finished_compare.png") if s.raw is not None else print("注意: お手本 reference.png が使えない絵なので、並べた図は作っていない")
-            if s.ref is not None: tint(s, uv2, tex2)
-        except SystemExit as e:
-            print(f"注意: お手本と並べた図は作っていない（{str(e).removeprefix('止まりました: ')}）")
-    if not bad: new.replace(out)
+            new.replace(out)
+        except PermissionError:
+            new.unlink(); kit.stop(f"{out.name} を、ほかのソフトが開いている。閉じてから、もう一度動かす")
     print(f"{out if not bad else new}\nポリゴン {n}（上限 {b.limit}）、{b.heads():.1f}頭身、高さ {tall:.2f}、ファイルの大きさ {(out if not bad else new).stat().st_size / 1024:.0f} KB")
     print("合格: 書き出したファイルを読み直して、ポリゴン数・点の位置・色が元と同じだった" if not bad else "不合格: " + "、".join(bad)); return 1 if bad else 0
 

@@ -145,6 +145,7 @@ class Paint:
         """目を描く。位置は、shape.py の瞳の板に合わせて自動で決まる。
         iris は上から下への色 [(ここより上, 色), …]。高さは板の下を 0、上を 1 とする。pupil 瞳孔、light 光、glow 下の小さい光、shade 白目に落ちるまぶたの影
         round は瞳の丸み。0 で板の形のまま、1 で楕円（外側は白目の色になる）。"""
+        if not iris or min(t[0] for t in iris) > 0: raise ValueError("iris の並びの最後の高さは 0 にする（瞳のいちばん下まで塗る）")
         self.fill("eyewhite", white)
         for left in (True, False):
             half = self.x > 0 if left else self.x < 0

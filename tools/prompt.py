@@ -87,7 +87,7 @@ PASTE = """# 画像AIに貼る手順
 4. できた絵を PNG で保存し、名前を `{ref}.png` に変えて、上に書いた「1つ上のフォルダ」に置く。名前の終わりの `.png` が見えない画面では、`{ref}` とだけ付ける。
 5. 作業のAIに「保存した」と伝える。
 
-描き直しを頼まれたら、もう一度 1 から行います。前の絵は残しておき、名前の番号を1つ増やします（`reference_2.png`、`reference_3.png` のように）。
+描き直しを頼まれたら、もう一度 1 から行います。前の絵は消さずに残します。新しい絵の名前は、フォルダにあるいちばん大きい番号の、次の番号にします（`reference_1.png` があれば `reference_2.png`）。
 
 ## B. 色分けの絵
 
@@ -99,27 +99,26 @@ PASTE = """# 画像AIに貼る手順
 4. できた絵を PNG で保存し、名前を `{parts}.png` に変えて、A と同じフォルダに置く。名前の終わりの `.png` が見えない画面では、`{parts}` とだけ付ける。
 5. 作業のAIに「保存した」と伝える。
 
-描き直しを頼まれたら、もう一度 1 から行います。A と同じように、名前の番号を1つ増やします。
+描き直しを頼まれたら、もう一度 1 から行います。A と同じように、いちばん大きい番号の、次の番号にします（`parts_1.png` があれば `parts_2.png`）。
 """
 
 
 def free(d, stem, end=""):
-    """まだ使っていない番号の名前。"""
-    n = 1
-    while (d / f"{stem}_{n}{end}").exists(): n += 1
-    return f"{stem}_{n}"
+    """いちばん大きい番号の、次の名前。"""
+    return f"{stem}_{max([0] + [int(n) for p in d.glob(f'{stem}_*{end}') if (n := p.name[len(stem) + 1:len(p.name) - len(end)]).isdecimal()]) + 1}"
 
 
 def main(name, h="2.9"):
     d = kit.folder(name); c = features(d); lay = kit.ROOT / "layouts" / f"{h}_{c['bottom']}_{c['hair_length']}.png"
     if not (d / "source.png").is_file(): kit.stop("元の絵 source.png がない")
     if h != "2.9": print(f"注意: 約{h}頭身で用意できるのは、絵を頼む所まで。もとになる形と check.py は約2.9頭身だけ。もう一度動かすときも --heads {h} を付ける")
-    o = d / "ask"; o.mkdir(exist_ok=True); first, second = build(h, c); w = lambda f, s: (o / f).write_text(s, encoding="utf-8", newline="\n")
+    o = d / "ask"; o.mkdir(exist_ok=True); first, second = build(h, c)
+    if (d / "reference.png").is_file() and (o / "2-1_reference.png").is_file() and not kit.same_picture(o / "2-1_reference.png", d / "reference.png"):
+        for p in sorted(d.glob("parts*.png")): new = free(d, "unused_parts", ".png") + ".png"; p.rename(d / new); print(f"注意: お手本の絵が変わったので、前の色分けの絵 {p.name} の名前を {new} に変えた。色分けの絵も描き直す")
+    w = lambda f, s: (o / f).write_text(s, encoding="utf-8", newline="\n")
     w("1_reference.txt", first); shutil.copyfile(lay, o / "1-1_layout.png"); shutil.copyfile(d / "source.png", o / "1-2_character.png"); w("how_to_paste.md", PASTE.format(ask=o, up=d, ref=free(d, "reference", ".png"), parts=free(d, "parts", ".png")))
     print(f"お手本の絵: {o / '1_reference.txt'}\n  1枚目（直す絵）1-1_layout.png、2枚目（参考の絵）1-2_character.png\n  できた絵は {d / free(d, 'reference', '.png')}.png に。描き直すたびに、番号を増やす")
     if (d / "reference.png").is_file():
-        if (d / "parts.png").is_file() and (o / "2-1_reference.png").is_file() and not kit.same_picture(o / "2-1_reference.png", d / "reference.png"):
-            old = free(d, "unused_parts", ".png") + ".png"; (d / "parts.png").rename(d / old); print(f"注意: お手本の絵が変わったので、前の色分けの絵 parts.png の名前を {old} に変えた。色分けの絵も描き直す")
         w("2_parts.txt", second); shutil.copyfile(d / "reference.png", o / "2-1_reference.png"); shutil.copyfile(lay, o / "2-2_layout.png")
         print(f"色分けの絵: {o / '2_parts.txt'}\n  1枚目（直す絵）2-1_reference.png、2枚目（参考の絵）2-2_layout.png\n  できた絵は {d / free(d, 'parts', '.png')}.png に。描き直すたびに、番号を増やす")
     else:

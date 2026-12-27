@@ -49,6 +49,8 @@ class Body:
         """置いた点を1つだけ動かす。左右で形を変えたいときに使う。"""
         if n not in self.pos:
             raise ShapeError(f"動かす点がない: {n}")
+        if len(p) != 3:
+            raise ShapeError(f"点 {n} の座標は (x, y, z) の3つ")
         self.pos[n] = np.array(p, float)
 
     def on_face(self, part, lift, mirror=True, **pts):

@@ -47,22 +47,22 @@ def head(b):
     from render import trace, camera, IDS, part_map
     m = kit.mesh(b); W, H, ppu, floor = 400, 640, 395, 22; part = np.array(m["parts"]); T = m["tri"]; n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); z = (H - np.arange(H) - floor) / ppu; see = lambda keep, deg: part_map(list(part[keep]), T[keep], deg, W, H, ppu, floor, W / 2)
     back = []
-    for deg, name in ((-90, "本人の右"), (180, "後ろ"), (90, "本人の左")):
+    for deg, name in ((-32, "本人の右前"), (32, "本人の左前"), (-90, "本人の右"), (180, "後ろ"), (90, "本人の左")):
         who = trace(m["parts"], T, deg, W, H, ppu, floor)[0]; hit = who >= 0; away = (n @ camera(deg)[2] > 0) & ~np.isin(part, ("hairin", "eyewhite", "iris", "lash", "brow", "mouth"))
         back.append(((hit & np.append(away, False)[who])[z > 1.03].sum() / hit.sum(), name))
     eye = [IDS.index(p) for p in ("eyewhite", "iris", "lash")]; a, c = np.isin(see(part != "", 0), eye), np.isin(see(part != "hair", 0), eye); cover = max(1 - a[:, s].sum() / max(c[:, s].sum(), 1) if c[:, s].any() else 0 for s in (np.s_[:W // 2], np.s_[W // 2:]))
     hair, face = see(part == "hair", -90) >= 0, see(part == "face", -90) >= 0; far = lambda k, y: np.flatnonzero(k[y]).max() if k[y].any() else 0
-    return max(back), cover, max((far(hair, y) - far(face, y)) / ppu for y in np.flatnonzero((z > 1.14) & (z < 1.19)))
+    return max(back), cover, max((far(hair, y) - far(face, y)) / ppu for y in np.flatnonzero((z > 1.14) & (z < 1.26)))
 
 
 def holes(b):
-    """首から下で、裏側が見える部品。[(見える割合, 部品, 向き)]。正しい形では、どの部品も 0.001 より小さい。"""
+    """首から下で、裏側が見える部品。[(見える割合, 部品, 向き)]。正しい形では、どの部品も 0.001 より小さい。袖だけは、口の見えない正面・後ろと、ほかの向きに分ける。"""
     import numpy as np
     from render import trace, camera
     m = kit.mesh(b); T = m["tri"]; n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); part = np.append(m["parts"], ""); out = {}
     for deg, name in ((0, "正面"), (-45, "本人の右前"), (-90, "本人の右"), (180, "後ろ"), (90, "本人の左"), (45, "本人の左前")):
         who = trace(m["parts"], T, deg, 400, 640, 395, 22)[0]; hit = who >= 0; see = part[who[hit & np.append(n @ camera(deg)[2] > 0, False)[who]]]
-        for p in ("body", "sleeve", "hand", "skirt", "hips", "leg", "shoe"): out[p] = max(out.get(p, (0,)), ((see == p).sum() / hit.sum(), p, name))
+        for p in ("body", "sleeve", "hand", "skirt", "hips", "leg", "shoe"): k = (p, p == "sleeve" and deg in (0, 180)); out[k] = max(out.get(k, (0,)), ((see == p).sum() / hit.sum(), p, name))
     return list(out.values())
 
 
@@ -75,8 +75,14 @@ def said(ear):
 
 def problems(d, b):
     """形だけで分かる、不合格の理由と、見て決めてほしい所。finish.py も、書き出す前にこれを調べる。"""
-    from body import PARTS
-    n = b.count()[1]; bad, notes = [], []; x = crossing(b); f = kit.features(d)
+    from body import PARTS, PLATES
+    c, n = b.count(); bad, notes = [], []
+    if gone := [PARTS[p][0] for p in ("hair", "face", "neck", "body", "sleeve", "shoe") if not c[p]] + ([] if c["skirt"] or c["hips"] else ["スカートかズボン"]): kit.stop(f"shape.py に、面が1枚もない部品がある: {'、'.join(gone)}")
+    x = crossing(b); f = kit.features(d)
+    if wild := [v for v, q in b.pos.items() if abs(q[0]) > .6 or abs(q[1]) > .5]: bad.append(f"体から遠く離れた点がある: {'、'.join(wild)}（座標の小数点を見る）")
+    lift = {p: [y - b.pos[v][1] for q, t in b.tris if q == p for v in t if (y := b.front(("face",), b.pos[v][0], b.pos[v][2])) is not None] for p in PLATES}      # 目・眉・口が、顔から浮いている長さ
+    if off := [PARTS[p][0] for p in PLATES if lift[p] and not 0 < min(lift[p]) <= max(lift[p]) < .015]: bad.append(f"顔から離れすぎているか、顔の中に入っている: {'、'.join(off)}（b.on_face の2つ目の値は .001〜.010 にする）")
+    if lift["eyewhite"] and lift["iris"] and min(lift["iris"]) <= min(lift["eyewhite"]): bad.append("瞳が白目より奥にある（b.on_face の2つ目の値を、白目より大きくする）")
     if n > b.limit: bad.append(f"ポリゴンが {n - b.limit} 多い")
     if not 2.75 <= b.heads() <= 3.05:
         k = max((v for v in b.pos if b.part_of[v] == "hair"), key=lambda v: b.pos[v][2]); bad.append(f"頭身が約2.9から外れている（{b.heads():.2f}頭身。髪のいちばん高い点は {k} で z={b.pos[k][2]:.3f}。頭のてっぺん 1.5 より上へ出る毛は、部品 solid で作る）")
@@ -84,15 +90,16 @@ def problems(d, b):
     if abs(max(z) - min(z) - 1.5) > .03: bad.append(f"全身の高さが 1.5 から離れている（{max(z) - min(z):.3f}。床は 0、頭のてっぺんは 1.5）")
     if f.get("bottom") and (f["bottom"], f.get("hair_length")) != b.choice: bad.append("shape.py の BOTTOM・HAIR が features.json と違う")
     ear, have = str(f.get("ear", "")).strip(), "".join(sorted({"l" if b.pos[v][0] > 0 else "r" for p, t in b.tris if p == "ear" for v in t}))      # 立体にある耳
-    if f and bool(ear) != bool(have) or (side := said(ear)) and side != have: bad.append("見える耳が features.json の ear と違う（shape.py の EARS を直す）")
+    if f and bool(ear) != bool(have) or (side := said(ear)) and side != have: bad.append("見える耳が features.json の ear と違う（shape.py の EARS か、features.json の ear を直す。両耳ともかくれるなら ear は空にする）")
     if x: bad.append(f"突き抜けている所が {len(x)} 組ある")
     (away, side), cover, out = head(b)
     if away > .015: bad.append(f"頭に穴か、裏返った面がある（{side}から見て {away * 100:.1f}%）。shape_inside.png の赤い所を見る")
     elif away > .005: notes.append(f"頭のまわりに、裏側の見える面がある（{side}から見て {away * 100:.1f}%）。shape_inside.png の赤い所を見る")
     for a, p, side in holes(b):                              # 袖口と靴の口は、広げた形なら中が見えてよい
         t = f"{PARTS[p][0]}に穴か、裏返った面がある（{side}から見て {a * 100:.1f}%）。shape_inside.png の赤い所を見る"
-        if a > .005 and p in ("body", "skirt", "hips", "leg"): bad.append(t)
-        elif a > .0012: notes.append(t.replace("がある", "があるかもしれない", 1))
+        if a > .005 and (p in ("body", "skirt", "hips", "leg") or p == "sleeve" and side in ("正面", "後ろ")): bad.append(t)
+        elif a > .0012: notes.append(t.replace("がある", "があるかもしれない", 1) + ("。袖口を広げた形なら、そのままでよい" if p == "sleeve" else ""))
+    if not c["iris"]: notes.append("瞳がない。閉じた目でなければ、eyes で作る")
     if cover > .20: notes.append(f"前髪が、片方の目を {cover * 100:.0f}% かくしている。お手本もそうかを見る")
     if out > .020: notes.append(f"横から見ると、前髪が額から {out:.3f} 浮いている。お手本もそうかを見る")
     return bad, notes, x

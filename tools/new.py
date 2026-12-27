@@ -21,7 +21,7 @@ def main(name, picture=None):
     d.mkdir(parents=True, exist_ok=True)
     for src, dst in (("base/shape.py", "shape.py"), ("base/paint.py", "paint.py"), ("prompts/features_blank.json", "features.json")):
         if not (d / dst).exists(): shutil.copyfile(kit.ROOT / src, d / dst); made.append(dst)
-    if not (d / "notes.md").exists(): (d / "notes.md").write_text("お手本: まだ\n形: まだ\n", encoding="utf-8", newline="\n"); made.append("notes.md")
+    if not (d / "notes.md").exists(): (d / "notes.md").write_text("お手本: まだ\n形: まだ\n色: まだ\n", encoding="utf-8", newline="\n"); made.append("notes.md")
     print(f"{d}\n作った: {'、'.join(made) or 'なし（全部そろっている）'}")
     if not (d / "source.png").exists(): print("注意: 元の絵 source.png がまだない")
 

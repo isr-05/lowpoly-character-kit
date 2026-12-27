@@ -19,6 +19,10 @@ LEVELS = {"hair": (1.45, 1.40, 1.35, 1.30, 1.25, 1.20, 1.15, 1.10, 1.05, 1.00, .
           "leg": (.30, .25, .20, .15), "shoe": (.02, .06)}      # 幅と奥行きを測る高さ
 
 
+class Unseen(SystemExit):
+    """人の場所を読み取れない。白い髪や服は、白い背景と見分けにくい。"""
+
+
 def load(path, lay):
     im = kit.picture(path)
     if abs(im.width / im.height - lay["W"] / lay["H"]) > .03:
@@ -48,7 +52,7 @@ def figures(m, lay, guide, name):
     for v, l, r, t in zip(lay["views"], cut, cut[1:], tall):
         y = np.flatnonzero(m[:, l:r].sum(1) >= wide)
         if len(y) < lay["H"] * .5:
-            kit.stop(f"{name} の {len(out) + 1} 人目が見つからない。白い背景に、下敷きと同じ場所に4人いる絵か確かめる")
+            raise Unseen(f"止まりました: {name} の {len(out) + 1} 人目が見つからない。白い背景に、下敷きと同じ場所に4人いる絵か確かめる")
         top, low = y[0], y[-1] + 1; ppu = (low - top) / t
         def rows(k, y1, s): return k[np.clip((y1 - (np.arange(98)[::-1] + .5) / 100 * s).astype(int), 0, k.shape[0] - 1)]      # 中心は、首から下の形（1単位100画素にそろえる）を下敷きと重ねて決める
         def body(k, s, c):
@@ -134,11 +138,15 @@ class Sheet:
     def __init__(self, d, b=None):
         c = kit.features(d); png, lay = kit.layout(b or (c["bottom"], c["hair_length"])); self.trousers = (b.choice[0] if b else c["bottom"]) == "trousers"; self.b, self.lay, self.W, self.H = b, lay, lay["W"], lay["H"]; self.bad, self.notes, self.heads, self.raw = [], [], None, None
         guide = np.array(Image.open(png).convert("RGB")); self.img = load(d / "reference.png", lay); mask = solid(self.img); self.chart = self.ref = self.at = None
-        for i, v in enumerate(lay["views"]):                     # 白い髪や服でも、目・肌・靴は残る。ほとんど何も無ければ、人がいない
+        faint = self.img.min(-1) < np.median(np.concatenate([self.img[:8], self.img[-8:]]).reshape(-1, 3), 0).min() - 6
+        for i, v in enumerate(lay["views"]):                     # 白い髪や服でも、うすい影や、目・肌は残る。ほとんど何も無ければ、人がいない
             s = np.s_[:, max(int(v["cx"] - lay["ppu"] * .3), 0):int(v["cx"] + lay["ppu"] * .3)]
-            if mask[s].sum() < solid(guide)[s].sum() * .12: self.bad.append(f"reference.png の {i + 1} 人目がいない")
+            if faint[s].sum() < solid(guide)[s].sum() * .05: self.bad.append(f"reference.png の {i + 1} 人目がいない")
         if not (d / "parts.png").is_file():
-            if not self.bad: self.figs = figures(mask, lay, guide, "reference.png"); self.alike(self.figs, "reference.png")
+            try:
+                if not self.bad: self.figs = figures(mask, lay, guide, "reference.png"); self.alike(self.figs, "reference.png")
+            except Unseen as e:                                  # 下敷きと同じ場所にいると見て進む
+                self.figs = figures(solid(guide), lay, guide, "layout"); self.notes.append(str(e).removeprefix("止まりました: ") + "（髪や服が白いせいなら、そのままでよい）")
             if b and not self.bad: self.raw = model_parts(b, self.figs, self.W, self.H)
             self.mask = mask; return
         self.chart = load(d / "parts.png", lay); m = solid(self.chart); self.ref_figs = figures(m, lay, guide, "parts.png"); self.alike(self.ref_figs, "parts.png")

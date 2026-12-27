@@ -33,11 +33,9 @@ def picture(path):
 
 
 def same_picture(a, b):
-    """同じ絵か。保存し直したり、大きさを変えたりしただけの違いは、同じと見る。"""
+    """同じ絵か。大きさと、全部の画素で比べる。"""
     import numpy as np
-    if a.read_bytes() == b.read_bytes(): return True
-    x, y = (np.asarray(picture(p).resize((480, 320)), int) for p in (a, b))
-    return (np.abs(x - y).max(-1) > 50).sum() < 8
+    return np.array_equal(np.asarray(picture(a)), np.asarray(picture(b)))
 
 
 def features(d):

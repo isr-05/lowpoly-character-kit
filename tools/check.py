@@ -173,7 +173,7 @@ def only_sheet(name):
     s = sheet.Sheet(d); sheet_report(s)
     if s.ref is None and not s.bad:
         for t in s.notes: print(f"注意: {t}")
-        print("途中: お手本の絵 reference.png の人数と背景はよい。頭身・向き・床の影は、まだ調べていない。下敷きと見くらべて、違っていれば描き直す。色分けの絵 parts.png を置くと、頭身と向きも調べる"); return 0
+        print("途中: お手本の絵 reference.png の" + ("背景はよい。人数は読み取れなかったので、4人ともいるかを自分で見る。頭身・向き・床の影も、まだ調べていない。" if any("見つからない" in t for t in s.notes) else "人数と背景はよい。頭身・向き・床の影は、まだ調べていない。") + "下敷きと見くらべて、違っていれば描き直す。色分けの絵 parts.png を置くと、頭身と向きも調べる"); return 0
     return verdict(s.bad, s.notes, "人数・頭身・背景と、色分けの絵で調べた向きの順番。お手本の絵の向きと左右、そのキャラに見えるかは、絵を見て決める")
 
 

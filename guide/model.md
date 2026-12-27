@@ -2,7 +2,7 @@
 
 見本: [形のファイル](../sample/shape.py) / [色のファイル](../sample/paint.py) / [色を塗る前の見くらべる図](../sample/shape_compare.png) / [できあがり](../sample/finished.png)
 
-`features.json` とお手本の絵が食い違うときは、使う人が「よい」と言ったお手本の絵に合わせる。先に `features.json` の違う欄を直し、それから `shape.py` と `paint.py` に写す。
+`features.json` とお手本の絵が食い違うときは、使う人が「よい」と言ったお手本の絵に合わせる。先に `features.json` の違う欄を直し、それから `shape.py` と `paint.py` に写す。ただし、そのあとに使う人が頼んだ直しは、お手本の絵より優先する。
 
 ## 段3 形
 

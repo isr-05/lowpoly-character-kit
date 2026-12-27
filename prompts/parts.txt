@@ -1,0 +1,20 @@
+Turn the first image, a model sheet, into its matching MESH CHART. Keep the four figures exactly where they are: the same positions, sizes, outlines, poses and facets. Only the colouring and the lines change, so the two sheets could be laid on top of each other.
+
+REFERENCE. The second image is a mesh chart of a figure with the same proportion. Match only its line weight and its part colours. The first image alone decides every outline and every border between two parts; the head, hair and clothes in the second image belong to another figure.
+
+LINES. Draw one thin, even, dark line along every edge between two facets, on every part of every figure, from the hair to the shoes. Lines are straight and meet exactly at shared corner points. Every four-sided facet is split by one straight diagonal, so the whole surface is made of triangles only. The whole figure has about {TOTAL} triangles, so each triangle is large. {f_sleeves_up}. {BOTTOM_LINES} The same edge is drawn in the same place in every view that shows it.
+
+PART COLOURS. Colour by body block, not by garment. Each part has one clear colour of its own, the same in all four views:
+- hair, with every long lock that falls over the shoulders or the back: golden ochre
+- face: pale pink
+{EAR_COLOUR}- neck: dark terracotta, bare skin only. Whatever is hair in the first image stays golden ochre down to its tips, also where it hangs over or behind the neck in the side view
+- torso: the whole block between the neck, the two arm holes and the hem of the top (on a one-piece dress, the waist seam). Everything worn on it (jacket fronts, the front between them, collar, back) is the same strong blue. The blue ends in one level edge at that hem, straight across the open front too
+- both arms from the shoulder seam to the wrist, sleeves, cuffs and bare skin alike: light sky blue. Only the two arm tubes
+- both hands: salmon
+{BOTTOM_COLOURS}
+- both shoes: brown
+{SOLID_COLOUR}Within a part, facets that turn toward the light are clearly lighter and facets that turn away are clearly darker, exactly as in the first image, so the direction of every facet can still be read.
+
+LEFT OUT. This chart shows shape only: {PAINTED}all fabric patterns are left out, and their areas are plain facets of the part they sit on. The eyes stay as simple dark lash shapes with a plain brown iris, and the mouth as one short line in every view that shows the face, to show where they go.
+
+Plain pure white background. The image contains only the four figures.

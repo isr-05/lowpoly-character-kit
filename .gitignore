@@ -1,0 +1,6 @@
+# 作ったキャラは Git に入れない
+characters/*
+!characters/README.md
+
+__pycache__/
+.venv/

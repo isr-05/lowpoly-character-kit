@@ -1,0 +1,24 @@
+Make ONE wide model sheet. It is a final render exported from a 3D modelling program: a real low-poly mesh of the {KIND} in the second image, shown four times in one row at the same size on the same ground line. Left to right: straight front; three-quarter front seen from the character's own right side, turned about 30 degrees, the nose pointing toward image right; exact side seen from the character's own right, facing image right; straight back. In both turned views the character's own right side faces the viewer, so everything on that side can be seen. Anything that is only on the character's own left side is hidden in the exact side view. Orthographic, level camera. Crown, chin, cuffs, every hem, the tips of the hair and the soles are at the same height in all four.
+
+THE TWO IMAGES. The first image is the LAYOUT: a mesh chart that already has the right proportion, coloured by part, with every edge drawn. Paint the finished figures directly on top of it. In all four views the crown, chin, shoulders, knees and soles stay exactly where the chart has them, and the head from crown to chin stays exactly as tall: the chin of every finished figure touches the chin line of the chart, and its soles rest on the lowest line of the chart. It also shows where one part ends and the next begins, and the manner of the triangles: few, large, straight-edged. How many folds each part has follows the list below, not the chart.{EAR_HIDDEN} The chart's part colours and its drawn lines are fully replaced by the finished surface.
+The second image is the character: take the hairstyle, face, clothes and colours from it. Where the hair or clothes have another outline than the chart, follow the character's design and leave nothing of the chart's outline behind. The proportion comes from the layout, not from this drawing.
+
+THE SUBJECT OF THIS IMAGE IS THE POLYGONS. The whole figure is made of about {TOTAL} flat triangles. Every surface, including the face, the chest, the clothes and the legs, is divided into large visible flat facets. Each facet is filled with ONE single flat tone. A facet that turns toward the light is a step lighter, a facet that turns away is a step darker, so every fold can be seen. {CALM} Two triangles that lie in the same plane share one tone. The back of the top and the sleeves show their folds just as clearly as the hair. The step between two facets is smallest on the face.
+The edges have no drawn lines. They are visible because the tone changes in one clear crisp step from facet to facet, like folded paper.
+
+HOW MANY TRIANGLES THE MAIN PARTS HAVE (whole figure, both sides together):
+- Hair about {n_hair}: {hair}. A fan of flat triangles around the crown, then rows of big flat panels going down.{hair_side}
+- Face about {n_face}: two large cheek planes that meet along the centre line of the face and angle back to each side, plus small planes for the chin.
+- Eyes, the most carefully shaped part of the figure: {eyes}. Both eyes are made the same way. Each eye has one small white highlight of the same size and the same brightness, at the upper left of the iris. Draw the iris and the pupil with the outline they have in the second image; the square brown shapes on the chart only mark where the eyes sit. In the three-quarter view a clear strip of cheek stays visible beyond the far eye, so the whole far eye can be seen. The mouth is {mouth}, drawn in all three views that show the face.
+- Ears: {EAR}.
+- Neck and torso about {n_body}: {f_torso}. It wears {top}.
+- Arms about {n_sleeves}: {f_sleeves}. {sleeves}.
+- Hands about {n_hands}: {f_hands}.
+{BOTTOM}
+- Shoes about {n_shoes}: {f_shoes}. {shoes}.
+{SOLID}{MARKS}
+PROPORTION. Exactly {HEADS} heads tall: {BUILD}. If the crown is 100 and the soles are 0, the chin is at {h_chin}, the shoulders at {h_shoulder}, {HEIGHTS}. The head alone, from crown to chin, is {HEAD} of 100.
+
+POSE. Low A-pose, both arms straight and held out from the body as in the layout, clear gap between the hands and the clothes, feet slightly apart. The three-quarter and the side view are turned the same way, like two steps of one turntable. In the side view the two arms and the two legs overlap exactly. Wide 3:2 image, figures evenly spaced, plain pure white background.
+
+The image contains only the four figures on the plain white background, from edge to edge.

@@ -1,0 +1,31 @@
+{
+  "_note": "書き方は guide/reference.md の「特徴の表」。値は英語、左右は本人から見た向き。ない物は \"\"。欄は消さない。solid は \"\" のままにする。colors は色番号の表、guessed は絵から分からず推測した欄の名前、left_out は作らない物。",
+  "kind": "",
+  "bottom": "",
+  "hair_length": "",
+  "hair": "",
+  "hair_side": "",
+  "ear": "",
+  "eyes": "",
+  "mouth": "",
+  "top": "",
+  "sleeves": "",
+  "bottom_look": "",
+  "legs": "",
+  "shoes": "",
+  "marks": "",
+  "solid": "",
+  "painted": "",
+  "colors": {
+    "hair": "",
+    "skin": "",
+    "iris_top": "",
+    "iris_low": "",
+    "lash": "",
+    "top": "",
+    "bottom": "",
+    "shoes": ""
+  },
+  "guessed": [],
+  "left_out": ""
+}

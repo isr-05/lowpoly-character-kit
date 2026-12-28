@@ -122,8 +122,8 @@ def column(rows, bg=236):
     return np.concatenate([np.concatenate([r, np.full((r.shape[0], w - r.shape[1], 3), bg, np.uint8)], 1) for r in rows], 0)
 
 
-def label(img, texts, size=22, ink=(52, 44, 50)):
-    """[(x, y, 文字)] を書きこむ。書体が無くても止まらないように、英数字だけを使う。"""
+def label(img, texts, size=22, ink=(52, 44, 50), centre=False):
+    """[(x, y, 文字)] を書きこむ。書体が無くても止まらないように、英数字だけを使う。centre=True なら、(x, y) を文字のまん中にして、下地を白くする。"""
     import numpy as np
     from PIL import Image, ImageDraw, ImageFont
     im = Image.fromarray(img); d = ImageDraw.Draw(im)
@@ -132,6 +132,12 @@ def label(img, texts, size=22, ink=(52, 44, 50)):
     except TypeError:                       # 古い Pillow
         f = ImageFont.load_default()
     for x, y, t in texts:
+        if centre:
+            try:
+                l, u, r, b = d.textbbox((0, 0), t, font=f)
+            except ValueError:              # もっと古い Pillow は、この書体の大きさを測れない
+                l, u, r, b = 0, 0, 6 * len(t), 11
+            x, y = x - (l + r) / 2, y - (u + b) / 2; d.rectangle((x + l - 2, y + u - 2, x + r + 2, y + b + 2), fill="white")
         d.text((x, y), t, font=f, fill=ink)
     return np.array(im)
 

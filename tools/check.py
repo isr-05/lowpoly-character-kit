@@ -2,6 +2,7 @@
 
 python tools/check.py 名前           色を塗る前の形を調べて、お手本と並べる
 python tools/check.py 名前 --sheet   お手本の絵だけを調べる（形を作る前に使う）
+python tools/check.py 名前 --sheet reference_1.png   名前を決める前の候補の絵を調べる（parts_1.png も同じ）
 python tools/check.py 名前 --all     寸法を全部出す
 画面に出る物: 部品ごとのポリゴン数、突き抜けた所、お手本の頭身、お手本との寸法の差、お手本の色番号
 characters/名前/ にできる物:
@@ -10,6 +11,7 @@ characters/名前/ にできる物:
   shape_compare.png  上の段がお手本の色分けの絵、中の段が立体、下の段が重ねた形（お手本があるとき）
   shape_face.png     頭を拡大して、shape.py と同じ座標の目盛りを付けた図。左から お手本、色分け、立体（お手本があるとき）
   shape_inside.png   内側が見える所を赤く塗った図。上の段は水平、下の段は見下ろし
+  sheet_compare.png  お手本の絵に、上の段は下敷きの輪郭を、下の段は色分けの絵を重ねた図（--sheet のとき）
 """
 import sys, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent / "lib"))
@@ -79,6 +81,8 @@ def problems(d, b):
     c, n = b.count(); bad, notes = [], []
     if gone := [PARTS[p][0] for p in ("hair", "face", "neck", "body", "sleeve", "shoe") if not c[p]] + ([] if c["skirt"] or c["hips"] else ["スカートかズボン"]): kit.stop(f"shape.py に、面が1枚もない部品がある: {'、'.join(gone)}")
     x = crossing(b); f = kit.features(d)
+    if f and not str(f.get("bottom", "")).strip(): bad.append("段1がまだ。features.json が空のまま。いま調べたのは、もとになる形で、このキャラの形ではない")
+    if d.name != "sample" and (d / "shape.py").read_text(encoding="utf-8").split() == (kit.ROOT / "base/shape.py").read_text(encoding="utf-8").split(): notes.append("shape.py が、もとになる形のまま、まだ1か所も変わっていない")
     if wild := [v for v, q in b.pos.items() if abs(q[0]) > .6 or abs(q[1]) > .5]: bad.append(f"体から遠く離れた点がある: {'、'.join(wild)}（座標の小数点を見る）")
     lift = {p: [y - b.pos[v][1] for q, t in b.tris if q == p for v in t if (y := b.front(("face",), b.pos[v][0], b.pos[v][2])) is not None] for p in PLATES}      # 目・眉・口が、顔から浮いている長さ
     if off := [PARTS[p][0] for p in PLATES if lift[p] and not 0 < min(lift[p]) <= max(lift[p]) < .015]: bad.append(f"顔から離れすぎているか、顔の中に入っている: {'、'.join(off)}（b.on_face の2つ目の値は .001〜.010 にする）")
@@ -92,7 +96,7 @@ def problems(d, b):
     if f.get("bottom") and (f["bottom"], f.get("hair_length")) != b.choice: bad.append("shape.py の BOTTOM・HAIR が features.json と違う")
     if f and str(f.get("tails") or "") != b.tails: bad.append("shape.py の TAILS が features.json の tails と違う")
     ear, have = str(f.get("ear", "")).strip(), "".join(sorted({"l" if b.pos[v][0] > 0 else "r" for p, t in b.tris if p == "ear" for v in t}))      # 立体にある耳
-    if f and bool(ear) != bool(have) or (side := said(ear)) and side != have: bad.append("見える耳が features.json の ear と違う（shape.py の EARS か、features.json の ear を直す。両耳ともかくれるなら ear は空にする）")
+    if f and bool(ear) != bool(have) or (side := said(ear)) and side != have: bad.append("見える耳が features.json の ear と違う（お手本の絵で耳が見えるなら shape.py の EARS を、見えないなら features.json の ear を直す。両耳ともかくれるなら ear は空にする）")
     if x: bad.append(f"突き抜けている所が {len(x)} 組ある")
     (away, side), cover, out = head(b)
     if away > .015: bad.append(f"頭に穴か、裏返った面がある（{side}から見て {away * 100:.1f}%）。shape_inside.png の赤い所を見る")
@@ -120,10 +124,10 @@ def show(d, b, s=None):
     """使う人に見せる図。形だけを見てもらえるように、部品ごとに仮の色を付ける。"""
     import re, render
     f = kit.features(d); c = f.get("colors") or {}; ok = lambda v: isinstance(v, str) and re.fullmatch(r"#?[0-9a-fA-F]{6}", v); tint = dict.fromkeys(("hair", "hairin", "face", "ear", "neck", "hand", "body", "sleeve", "skirt", "hips", "leg", "shoe", "solid"), "cfcfcf")      # 色の分からない部品は灰色
-    for k, parts in (("hair", "hair hairin"), ("skin", "face ear neck hand leg"), ("top", "body sleeve"), ("bottom", "skirt hips" + (" leg" if f.get("bottom") == "trousers" else "")), ("shoes", "shoe"), ("iris_top", "iris"), ("lash", "lash brow")):
+    for k, parts in (("hair", "hair hairin solid"), ("skin", "face ear neck hand leg"), ("top", "body sleeve"), ("bottom", "skirt hips" + (" leg" if f.get("bottom") == "trousers" else "")), ("shoes", "shoe"), ("iris_top", "iris"), ("lash", "lash brow")):
         if ok(c.get(k)): tint.update(dict.fromkeys(parts.split(), c[k]))
     if s is not None and s.ref is not None:
-        for p, (a, _) in s.colours().items(): tint.update(dict.fromkeys({"hair": ("hair", "hairin"), "skirt": ("skirt", "hips")}.get(p, (p,)), a))
+        for p, (a, _) in s.colours().items(): tint.update(dict.fromkeys({"hair": ("hair", "hairin", "solid"), "skirt": ("skirt", "hips")}.get(p, (p,)), a))
     m = kit.mesh(b)
     if s is not None: return s.show(m, tint, d / "shape_show.png")
     W = kit.frame(m["tri"], (0, -32, -90), 395, 400); im = render.run(render.draw, [{**m, "size": (W, 640), "ppu": 395, "floor": 22, "deg": g, "tint": tint} for g in (0, -32, -90, 180)])
@@ -139,19 +143,47 @@ def named(s):
     return {**{p: v[0] for p, v in PARTS.items()}, **({"skirt": PARTS["hips"][0]} if s.trousers else {})}
 
 
+def makers(b, p, axis, at, z=None):
+    """立体のその端を作っている点。shape.py に書いてある名前（左右の写しは _l）で返す。分からなければ空。
+    axis は 0 左右、1 前後、2 高さ。at は立体の値。z は測った高さ（目のときは、本人の右なら -1、左なら 1）。"""
+    import numpy as np
+    from sheet import MERGE
+    P = {q: {v: np.array(b.pos[v], float) for r, t in b.tris if r == q for v in t} for q in {q for q, _ in b.tris}}; own = [q for q in P if (q in ("iris", "lash") if p == "eye" else MERGE.get(q, q) == p and (p != "face" or q == "face"))]; found = []
+    def ends(Q):                                             # いちばん端の点。同じ位置に並ぶ点は全部
+        if not Q: return []
+        mid = (min(Q.values()) + max(Q.values())) / 2; e = (max if at > mid else min)(Q.values()); return [(abs(e - at), (v,)) for v, x in Q.items() if abs(x - e) < .004]
+    def cross(q):                                            # 高さ z を通る辺
+        for u, v in {tuple(sorted(e)) for r, t in b.tris if r == q for e in zip(t, (*t[1:], t[0]))}:
+            if p == "face" and q == "hair" and axis == 0 and max(P[q][u][1], P[q][v][1]) > 0: continue      # 頭の後ろの髪は、顔の幅を決めない
+            lo, hi = P[q][u][2], P[q][v][2]
+            if lo != hi and min(lo, hi) <= z <= max(lo, hi): k = (z - lo) / (hi - lo); found.append((abs(P[q][u][axis] * (1 - k) + P[q][v][axis] * k - at), tuple(n for n, w in ((u, 1 - k), (v, k)) if w > .12)))
+    if p == "eye": found = [(0, v) for _, v in ends({v: x[axis] for q in own for v, x in P[q].items() if x[0] * z > 0})]      # 細くとがった先は測れないので、差は見ない
+    elif z is None:
+        found = ends({v: x[2] for q in own for v, x in P[q].items()})
+        if p == "face" and at > 1.2: found = [(abs(x[2] - at), (v,)) for v, x in P["hair"].items() if x[1] < -.1 and abs(x[0]) < .15]      # 顔の上の端は、前髪のすき間で決まる
+    else:
+        for q in own + (["hair"] if p == "face" and at > (-9, -.17)[axis] else []): cross(q)      # 顔の左右と後ろの端は、髪の房で決まることが多い
+    best = min(found, default=(9, ()))[0]; out = [v for d, w in sorted(found) if best < .02 and d < best + .004 for v in w]
+    def plain(v): w = v[:-2] + "_l"; return w if v.endswith("_r") and w in b.pos and np.allclose(np.array(b.pos[w]) * (-1, 1, 1), b.pos[v]) else v
+    return list(dict.fromkeys(plain(v) for v in out))[:6]
+
+
 def sizes(s):
     """お手本との寸法の差。[(行の文字, 大きくずれているか)]"""
     name = named(s)
-    rows = []; put = lambda name, r, m, tol: rows.append((f"{name}: " + (f"お手本 {r:+.3f} / 立体 {m:+.3f} / 差 {m - r:+.3f}" if r is not None and m is not None else "お手本にはない" if r is None else "立体にはない"), r is None or m is None or abs(m - r) > tol))
+    rows = []
+    def put(name, r, m, tol, *where):
+        big = r is None or m is None or abs(m - r) > tol; v = makers(s.b, *where) if big and r is not None and m is not None else []
+        rows.append((f"{name}: " + (f"お手本 {r:+.3f} / 立体 {m:+.3f} / 差 {m - r:+.3f}" if r is not None and m is not None else "お手本にはない" if r is None else "立体にはない") + (f"（いま、この端を作っている点: {'、'.join(v)}）" if v else ""), big))
     R, M = s.table(s.ref), s.table(s.mine); word = {"right_x": "本人の右の端 x", "left_x": "本人の左の端 x", "front_y": "前の端 y", "back_y": "後ろの端 y"}
     for k in dict.fromkeys([*R, *M]):
         p, what, z = k; n = name[p]
         if what in word:
-            if k in R and k in M: put(f"{n}{'（髪のすき間から見える幅）' if p == 'face' else ''} 高さ {z:.2f} の{word[what]}", R[k], M[k], .036 if p == "hair" else .030)
+            if k in R and k in M: put(f"{n}{'（髪のすき間から見える幅）' if p == 'face' else ''} 高さ {z:.2f} の{word[what]}", R[k], M[k], .036 if p == "hair" else .030, p, int(what.endswith("y")), M[k], z)
         else:
-            put(n + {"low_z": " 下の端の高さ z", "top_z": " 上の端の高さ z", "back_low_z": " 後ろ姿の毛先の高さ z"}[what], R.get(k), M.get(k), .025)
+            put(n + {"low_z": " 下の端の高さ z", "top_z": " 上の端の高さ z", "back_low_z": " 後ろ姿の毛先の高さ z"}[what], R.get(k), M.get(k), .025, p, 2, M.get(k))
     for side, r, m in zip(("右", "左"), *s.eyes()):
-        for w, x, y in zip(("画面の左の端 x", "画面の右の端 x", "下の端 z", "上の端 z"), r or [None] * 4, m or [None] * 4): put(f"本人の{side}の目 {w}", x, y, .015)
+        for i, (w, x, y) in enumerate(zip((*(("耳側の端 x", "鼻側の端 x") if side == "右" else ("鼻側の端 x", "耳側の端 x")), "下の端 z", "上の端 z"), r or [None] * 4, m or [None] * 4)): put(f"本人の{side}の目 {w}", x, y, .015, "eye", 0 if i < 2 else 2, y, -1 if side == "右" else 1)
     return rows
 
 
@@ -167,15 +199,19 @@ def verdict(bad, notes, good):
     print(f"合格: {good}" if not bad else "不合格: " + "。".join(bad)); return 1 if bad else 0
 
 
-def only_sheet(name):
+def only_sheet(name, pick=None):
     import sheet
     d = kit.folder(name); c = kit.features(d)
     if not c.get("bottom") or not c.get("hair_length"): kit.stop("先に features.json の bottom と hair_length を書く")
-    if not (d / "reference.png").is_file(): kit.stop("お手本の絵 reference.png がない")
-    s = sheet.Sheet(d); sheet_report(s)
+    if pick and not (d / pick).is_file(): kit.stop(f"{pick} が {d} にない")
+    chart = bool(pick) and pick.startswith("parts"); ref = pick if pick and not chart else "reference.png"
+    if not (d / ref).is_file(): kit.stop("お手本の絵 reference.png がない。名前を決める前の候補なら、--sheet reference_1.png のように、絵の名前も書く")
+    s = sheet.Sheet(d, ref=ref, chart=pick if chart else None if pick else "parts.png"); sheet_report(s)
+    if s.figs:
+        same = s.overlay(d / "sheet_compare.png"); print("重ねた図: " + str(d / "sheet_compare.png") + (f"\nお手本と色分けの輪郭の重なり {same * 100:.1f}%" if same is not None else ""))
     if s.ref is None and not s.bad:
         for t in s.notes: print(f"注意: {t}")
-        print("途中: お手本の絵 reference.png の" + ("背景はよい。人数は読み取れなかったので、4人ともいるかを自分で見る。頭身・向き・床の影も、まだ調べていない。" if any("見つからない" in t for t in s.notes) else "人数と背景はよい。頭身・向き・床の影は、まだ調べていない。") + "下敷きと見くらべて、違っていれば描き直す。色分けの絵 parts.png を置くと、頭身と向きも調べる"); return 0
+        print(f"途中: お手本の絵 {ref} の" + ("背景はよい。人数は読み取れなかったので、4人ともいるかを自分で見る。頭身・向き・床の影も、まだ調べていない。" if any("見つからない" in t for t in s.notes) else "人数と背景はよい。頭身・向き・床の影は、まだ調べていない。") + "重ねた図を開いて、あごの高さと向きを見る。違っていれば描き直す。色分けの絵 parts.png を置くと、頭身と向きも調べる"); return 0
     return verdict(s.bad, s.notes, "人数・頭身・背景と、色分けの絵で調べた向きの順番。お手本の絵の向きと左右、そのキャラに見えるかは、絵を見て決める")
 
 
@@ -198,11 +234,11 @@ def main(name, full=False):
     for r in ([("※ " if big else "   ") + r for r, big in rows] if full else ["  " + r for r in far]): print(r)
     same = s.compare(kit.mesh(b), d / "shape_compare.png", parts=True); print(f"お手本と立体の輪郭の重なり {same * 100:.0f}%")
     if len(far) > len(rows) / 4 or same < .85: notes.append("離れている所が多い。まだ形を直していないなら、これから直す所。直したあとも多ければ、お手本の絵がおかしくないかを先に見る")
-    elif far: notes.append("離れている所を shape_compare.png で見て、立体を直すか、お手本の絵のほうがおかしいかを決める")
+    elif far: notes.append("離れている所は、合格・不合格に入らない。1つずつ shape_face.png と shape_compare.png で見て、立体を直すか、お手本のほうの読みちがいや左右の食い違いなので残すかを決める（見本の完成形でも3か所残る）。読み方は guide/model.md の「数字の読み方」")
     return verdict(bad + s.bad, notes + s.notes, "ポリゴン数・頭身・突き抜け・お手本の向きと頭身。似ているかは、shape_compare.png を見て決める")
 
 
 if __name__ == "__main__":
     if len(sys.argv) < 2 or sys.argv[1].startswith("-"):
         raise SystemExit(__doc__)
-    sys.exit(only_sheet(sys.argv[1]) if "--sheet" in sys.argv else main(sys.argv[1], "--all" in sys.argv))
+    sys.exit(only_sheet(sys.argv[1], next((a for a in sys.argv[2:] if not a.startswith("-")), None)) if "--sheet" in sys.argv else main(sys.argv[1], "--all" in sys.argv))

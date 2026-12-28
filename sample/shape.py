@@ -7,24 +7,26 @@
 書き方
   b.v("hair", 名前=(x, y, z))            点を置く
   b.f("hair", "点 点 点", "点 点 点 点")   面を張る。点は、ふちに沿って順に並べる。4点以上は、1つ目の点からの扇に割る
-  b.loft("leg", "輪の点…", "輪の点…")      2つの輪のあいだを筒に張る
-  b.move("wide_f_r", (x, y, z))          写した点を1つだけ動かす
+  b.loft("leg", "輪の点…", "輪の点…")      2つの輪のあいだを筒に張る。closed=False で輪を閉じない。cut="1010" は、辺ごとに四角を割る向き
+  b.move("wide_f_r", (x, y, z))          写した点を1つだけ動かす。いまの位置は b.pos["wide_f_r"]
   b.on_face("iris", .0036, 名前=(x, z))   顔のすぐ手前に置く（目・眉・口）
-片側だけの物は、点（b.v）にも面（b.f）にも mirror=False を付ける。面の表と裏は自動で決まるので、右回りでも左回りでもよい
+片側だけの物は、点（b.v）にも面（b.f）にも mirror=False を付け、点の名前の終わりを _l・_r にしない。面の表と裏は自動で決まるので、右回りでも左回りでもよい
 点の名前は自由に変えてよい。部品の名前（"hair" など）は変えない。
 """
 import math
 
 BOTTOM = "skirt"      # "skirt" か "trousers"
 HAIR = "short"        # "short"（肩まで）か "long"（肩より下）
-EARS = "right"           # 見える耳: "right"（本人の右） / "left"（本人の左） / "both" / ""（両方かくれる）
-SIMPLE_HANDS = HAIR == "long"      # True: 両手 12 ポリゴン / False: 16
-SIMPLE_SHOES = HAIR == "long"      # True: 両靴 18 ポリゴン / False: 26
+TAILS = ""            # 結んだ髪: "twin"（左右に1つずつ） / "pony"（後ろに1つ） / ""（結ばない）
+EARS = "right"            # 見える耳: "right"（本人の右） / "left"（本人の左） / "both" / ""（両方かくれる）
+SIMPLE_HANDS = HAIR == "long" or TAILS != ""      # True: 両手 12 ポリゴン / False: 16
+SIMPLE_SHOES = HAIR == "long" or TAILS != ""      # True: 両靴 18 ポリゴン / False: 26
 FRONT_FOLD = True      # スカートの正面の板の折れ目。False にすると 4 ポリゴン空く
+SLIM_SLEEVES = False      # True: 細くまっすぐな袖 / False: 袖口の上がふくらんだ袖。ポリゴンの数は同じ
 
 
 def build(b):
-    hair(b); fringe(b); face(b); eyes(b); ears(b); neck(b); torso(b); arms(b)
+    hair(b); tails(b); fringe(b); face(b); eyes(b); ears(b); neck(b); torso(b); arms(b)
     skirt(b) if BOTTOM == "skirt" else trousers(b)
     shoes(b)
 
@@ -43,11 +45,15 @@ def hair(b):
         "whorl_b crown_s_l crown_bs_l", "whorl_b crown_bs_l crown_b", "whorl_b crown_b crown_bs_r", "whorl_b crown_bs_r whorl_a", "whorl_a crown_bs_r crown_s_r", mirror=False)
     b.f("hair", "crown_fs_l wide_f_l upper_s_l", "crown_fs_l upper_s_l crown_s_l", "wide_f_l wide_s_l upper_s_l", "upper_s_l wide_s_l wide_bs_l", "upper_s_l wide_bs_l crown_bs_l",
         "crown_s_l upper_s_l crown_bs_l", "crown_bs_l wide_bs_l upper_b", "wide_bs_l wide_b upper_b", "crown_bs_l upper_b crown_b")
-    b.f("hair", "wide_f_l low_f_l low_s_l wide_s_l", "wide_s_l low_s_l low_bs_l wide_bs_l", "wide_bs_l low_bs_l low_b wide_b", "low_f_l tip_f_l low_s_l")
-    if HAIR == "short":
+    b.f("hair", "wide_f_l low_f_l low_s_l wide_s_l", "wide_s_l low_s_l low_bs_l wide_bs_l", "wide_bs_l low_bs_l low_b wide_b", *([] if TAILS else ["low_f_l tip_f_l low_s_l"]))
+    if TAILS:                              # 結ぶと、頭に残る髪は細くまとまる。同じ名前の点は、上の b.v の数字ではなく、ここの数字で合わせる
+        for n, p in dict(wide_s_l=(.292, .050, 1.135), wide_bs_l=(.206, .236, 1.120), wide_b=(0, .292, 1.118), low_f_l=(.222, -.066, 1.012), low_s_l=(.228, .045, 1.030), low_bs_l=(.146, .164, 1.022), low_b=(0, .186, 1.004)).items():
+            b.move(n, p)
+            if n.endswith("_l"): b.move(n[:-1] + "r", (-p[0], *p[1:]))
+    if HAIR == "short" and not TAILS:
         b.v("hair", tip_s_l=(.215, .130, .950), tip_b_l=(.085, .180, .936))
         b.f("hair", "low_s_l tip_s_l low_bs_l", "low_bs_l tip_b_l low_b")
-    else:                                  # 背中へ垂らす。腕の後ろ、背中より少し後ろを通す
+    elif HAIR == "long":                   # 背中へ垂らす。腕の後ろ、背中より少し後ろを通す
         b.v("hair", long1_s_l=(.232, .128, .820), long1_bs_l=(.150, .205, .800), long1_b=(0, .222, .790), long2_s_l=(.190, .172, .585), long2_bs_l=(.100, .196, .545), long2_b=(0, .200, .580))
         b.loft("hair", "low_s_l low_bs_l low_b", "long1_s_l long1_bs_l long1_b", closed=False)
         b.loft("hair", "long1_s_l long1_bs_l long1_b", "long2_s_l long2_bs_l long2_b", closed=False)
@@ -55,6 +61,21 @@ def hair(b):
     b.f("hair", "flick_t flick_f flick_tip", "flick_f flick_b flick_tip", "flick_b flick_t flick_tip", mirror=False)
     b.v("hairin", under=(0, .030, 1.030))      # 髪の底。下から見たとき、中が空に見えないようにする
     b.f("hairin", "low_f_l low_s_l under", "low_s_l low_bs_l under", "low_bs_l low_b under")
+
+
+# ---- 結んだ髪。1つの房は、結び目 tie → いちばん太い所 full → 細くなる所 slim → 先 end の筒
+# 結び目の輪は、頭の髪の中へ入れる。房は、頭からも腕からも離して下ろす。太さは輪の3点（4点）の間隔、長さは slim と end の高さで変える
+def tails(b):
+    if TAILS == "twin":                    # _f 前、_b 後ろ、_i 内側（頭の側）
+        b.v("hair", tie_f_l=(.232, .044, 1.372), tie_b_l=(.228, .104, 1.370), tie_i_l=(.236, .074, 1.322),
+            full_f_l=(.420, -.030, 1.225), full_b_l=(.408, .176, 1.212), full_i_l=(.334, .074, 1.150), slim_f_l=(.446, .000, .935), slim_b_l=(.434, .150, .920), slim_i_l=(.352, .076, .905), end_l=(.398, .090, .690))
+        b.loft("hair", "tie_f_l tie_b_l tie_i_l", "full_f_l full_b_l full_i_l"); b.loft("hair", "full_f_l full_b_l full_i_l", "slim_f_l slim_b_l slim_i_l")
+        b.f("hair", "slim_f_l slim_b_l end_l", "slim_b_l slim_i_l end_l", "slim_i_l slim_f_l end_l")
+    elif TAILS == "pony":                  # _s 横、_t 外側（上）、_u 内側（頭の側）
+        b.v("hair", tie_t=(0, .200, 1.412), tie_s_l=(.032, .215, 1.385), tie_u=(0, .240, 1.350), full_t=(0, .425, 1.325), full_s_l=(.112, .385, 1.250), full_u=(0, .340, 1.170),
+            slim_t=(0, .455, 1.000), slim_s_l=(.084, .385, .975), slim_u=(0, .325, .950), end=(0, .350, .700))
+        b.loft("hair", "tie_t tie_s_l tie_u tie_s_r", "full_t full_s_l full_u full_s_r", mirror=False); b.loft("hair", "full_t full_s_l full_u full_s_r", "slim_t slim_s_l slim_u slim_s_r", mirror=False)
+        b.f("hair", "slim_t slim_s_l end", "slim_s_l slim_u end")
 
 
 # ---- 前髪と、顔の横に落ちる房（lock）。房の数・太さ・長さは、キャラに合わせて作りかえる
@@ -106,6 +127,7 @@ def neck(b):
 
 
 # ---- 胴。上から collar（えり）→ shoulder（肩）→ armpit（わき）→ hem_top（上の服のすそ）。_f 前、_b 後ろ
+# 肩とわきの4点のあいだは、面を張らずに開けてある。arms() の袖が同じ4点から始まって、ふさぐ
 def torso(b):
     b.v("body", collar_f_l=(.060, -.058, .960), collar_b_l=(.045, .056, .966), shoulder_f_l=(.126, -.082, .905), shoulder_b_l=(.126, .076, .908),
         armpit_f_l=(.134, -.108, .765), armpit_b_l=(.134, .102, .765), hem_top_f_l=(.184, -.140, .608), hem_top_b_l=(.184, .134, .608))
@@ -115,10 +137,13 @@ def torso(b):
 
 
 # ---- 腕と手。素肌の腕も "sleeve" で作り、色で分ける。_of 外の前、_ob 外の後ろ、_ib 内の後ろ、_if 内の前
-# elbow の輪は、袖のいちばん太い所に置く。細い袖なら、4つの点を互いに近づける
+# elbow の輪は、ふくらんだ袖では、いちばん太い所に置く。細い袖では、肩と袖口のまん中に置く。ここで腕が曲がるので、細い袖でも消さない
 def arms(b):
     b.v("sleeve", elbow_of_l=(.318, -.070, .706), elbow_ob_l=(.318, .072, .706), elbow_ib_l=(.206, .070, .642), elbow_if_l=(.206, -.070, .642))
     b.v("sleeve", cuff_of_l=(.340, -.044, .640), cuff_ob_l=(.340, .048, .640), cuff_ib_l=(.262, .046, .594), cuff_if_l=(.262, -.044, .594))
+    if SLIM_SLEEVES:                       # 肩の輪と袖口の輪のまん中へ、ひじの輪を移す
+        for e, s, c in zip(("of", "ob", "ib", "if"), ("shoulder_f", "shoulder_b", "armpit_b", "armpit_f"), ("cuff_of", "cuff_ob", "cuff_ib", "cuff_if")):
+            for side in "lr": b.move(f"elbow_{e}_{side}", (b.pos[f"{s}_{side}"] + b.pos[f"{c}_{side}"]) / 2)
     b.loft("sleeve", "shoulder_f_l shoulder_b_l armpit_b_l armpit_f_l", "elbow_of_l elbow_ob_l elbow_ib_l elbow_if_l", cut="1010")
     b.loft("sleeve", "elbow_of_l elbow_ob_l elbow_ib_l elbow_if_l", "cuff_of_l cuff_ob_l cuff_ib_l cuff_if_l")
     b.v("hand", wrist_of_l=(.3365, -.0412, .6415), wrist_ob_l=(.3365, .0450, .6415), wrist_ib_l=(.2625, .0432, .5980), wrist_if_l=(.2625, -.0412, .5980))
@@ -149,7 +174,7 @@ def skirt(b):
 
 
 # ---- ズボン。股の前と後ろの中央の点を、左右の脚でいっしょに使い、すき間を作らない
-# 半ズボン: 筒を cuff のかわりに z .33 ほどで止め、その中へ skirt() と同じ三角の細い脚（thigh・knee・ankle）を入れる
+# 半ズボン: 筒を cuff のかわりに z .33 ほどで止め、その中へ skirt() と同じ三角の細い脚（thigh・knee・ankle）を入れる。どちらも部品の名前は "leg"
 def trousers(b):
     b.v("hips", belt_f_l=(.158, -.122, .640), belt_b_l=(.158, .116, .640), hip_f_l=(.186, -.112, .500), hip_b_l=(.186, .110, .500), crotch_f=(0, -.108, .490), crotch_b=(0, .106, .490))
     b.f("hips", "belt_f_r belt_f_l crotch_f", "belt_b_r belt_b_l crotch_b", mirror=False)

@@ -5,10 +5,10 @@
 書き方
   b.v("hair", 名前=(x, y, z))            点を置く
   b.f("hair", "点 点 点", "点 点 点 点")   面を張る。点は、ふちに沿って順に並べる。4点以上は、1つ目の点からの扇に割る
-  b.loft("leg", "輪の点…", "輪の点…")      2つの輪のあいだを筒に張る
-  b.move("wide_f_r", (x, y, z))          写した点を1つだけ動かす
+  b.loft("leg", "輪の点…", "輪の点…")      2つの輪のあいだを筒に張る。closed=False で輪を閉じない。cut="1010" は、辺ごとに四角を割る向き
+  b.move("wide_f_r", (x, y, z))          写した点を1つだけ動かす。いまの位置は b.pos["wide_f_r"]
   b.on_face("iris", .0036, 名前=(x, z))   顔のすぐ手前に置く（目・眉・口）
-片側だけの物は、点（b.v）にも面（b.f）にも mirror=False を付ける。面の表と裏は自動で決まるので、右回りでも左回りでもよい
+片側だけの物は、点（b.v）にも面（b.f）にも mirror=False を付け、点の名前の終わりを _l・_r にしない。面の表と裏は自動で決まるので、右回りでも左回りでもよい
 点の名前は自由に変えてよい。部品の名前（"hair" など）は変えない。
 """
 import math
@@ -44,7 +44,7 @@ def hair(b):
     b.f("hair", "crown_fs_l wide_f_l upper_s_l", "crown_fs_l upper_s_l crown_s_l", "wide_f_l wide_s_l upper_s_l", "upper_s_l wide_s_l wide_bs_l", "upper_s_l wide_bs_l crown_bs_l",
         "crown_s_l upper_s_l crown_bs_l", "crown_bs_l wide_bs_l upper_b", "wide_bs_l wide_b upper_b", "crown_bs_l upper_b crown_b")
     b.f("hair", "wide_f_l low_f_l low_s_l wide_s_l", "wide_s_l low_s_l low_bs_l wide_bs_l", "wide_bs_l low_bs_l low_b wide_b", *([] if TAILS else ["low_f_l tip_f_l low_s_l"]))
-    if TAILS:                              # 結ぶと、頭に残る髪は細くまとまる。広がりは、ここの数字で合わせる
+    if TAILS:                              # 結ぶと、頭に残る髪は細くまとまる。同じ名前の点は、上の b.v の数字ではなく、ここの数字で合わせる
         for n, p in dict(wide_s_l=(.292, .050, 1.135), wide_bs_l=(.206, .236, 1.120), wide_b=(0, .292, 1.118), low_f_l=(.222, -.066, 1.012), low_s_l=(.228, .045, 1.030), low_bs_l=(.146, .164, 1.022), low_b=(0, .186, 1.004)).items():
             b.move(n, p)
             if n.endswith("_l"): b.move(n[:-1] + "r", (-p[0], *p[1:]))
@@ -123,6 +123,7 @@ def neck(b):
 
 
 # ---- 胴。上から collar（えり）→ shoulder（肩）→ armpit（わき）→ hem_top（上の服のすそ）。_f 前、_b 後ろ
+# 肩とわきの4点のあいだは、面を張らずに開けてある。arms() の袖が同じ4点から始まって、ふさぐ
 def torso(b):
     b.v("body", collar_f_l=(.060, -.058, .960), collar_b_l=(.045, .056, .966), shoulder_f_l=(.126, -.082, .905), shoulder_b_l=(.126, .076, .908),
         armpit_f_l=(.134, -.108, .765), armpit_b_l=(.134, .102, .765), hem_top_f_l=(.184, -.140, .608), hem_top_b_l=(.184, .134, .608))
@@ -169,7 +170,7 @@ def skirt(b):
 
 
 # ---- ズボン。股の前と後ろの中央の点を、左右の脚でいっしょに使い、すき間を作らない
-# 半ズボン: 筒を cuff のかわりに z .33 ほどで止め、その中へ skirt() と同じ三角の細い脚（thigh・knee・ankle）を入れる
+# 半ズボン: 筒を cuff のかわりに z .33 ほどで止め、その中へ skirt() と同じ三角の細い脚（thigh・knee・ankle）を入れる。どちらも部品の名前は "leg"
 def trousers(b):
     b.v("hips", belt_f_l=(.158, -.122, .640), belt_b_l=(.158, .116, .640), hip_f_l=(.186, -.112, .500), hip_b_l=(.186, .110, .500), crotch_f=(0, -.108, .490), crotch_b=(0, .106, .490))
     b.f("hips", "belt_f_r belt_f_l crotch_f", "belt_b_r belt_b_l crotch_b", mirror=False)

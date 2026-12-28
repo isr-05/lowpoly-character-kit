@@ -47,6 +47,7 @@ def features(d):
     if (c.get("tails") or "") not in ("", *TAILS): kit.stop("features.json の tails は " + " か ".join(TAILS) + "。結んでいなければ空にする")
     if d.name != "sample":
         old = json.loads((kit.ROOT / "sample/features.json").read_text(encoding="utf-8"))
+        if none := [k for k, v in (c.get("colors") or {"colors": ""}).items() if not str(v).strip()]: print(f"注意: features.json の colors に、空のままの欄がある: {'、'.join(none)}。色番号は tools/pick.py で絵から取れる")
         if same := [k for k in (*MUST[1:], *MAY_BE_EMPTY) if c[k] and c[k] == old[k]]: print(f"注意: 見本の文のままの欄がある: {'、'.join(same)}")
     return {**{k: c[k].strip().rstrip(".") for k in keys}, "tails": c.get("tails") or "", "left_out": str(c.get("left_out") or "").strip().rstrip(".")}
 
@@ -131,12 +132,14 @@ def main(name, h="2.9"):
         for p in sorted(d.glob("parts*.png")): new = free(d, "unused_parts", ".png") + ".png"; p.rename(d / new); print(f"注意: お手本の絵が変わったので、前の色分けの絵 {p.name} の名前を {new} に変えた。色分けの絵も描き直す")
     w = lambda f, s: (o / f).write_text(s, encoding="utf-8", newline="\n")
     w("1_reference.txt", first); shutil.copyfile(lay, o / "1-1_layout.png"); shutil.copyfile(d / "source.png", o / "1-2_character.png"); w("how_to_paste.md", PASTE.format(ask=o, up=d, ref=free(d, "reference", ".png"), parts=free(d, "parts", ".png")))
-    print(f"お手本の絵: {o / '1_reference.txt'}\n  1枚目（直す絵）1-1_layout.png、2枚目（参考の絵）1-2_character.png\n  できた絵は {d / free(d, 'reference', '.png')}.png に。描き直すたびに、番号を増やす")
+    ask = f"{o / '1_reference.txt'}\n  1枚目（直す絵）1-1_layout.png、2枚目（参考の絵）1-2_character.png\n  できた絵は {d / free(d, 'reference', '.png')}.png に。描き直すたびに、番号を増やす"
     if (d / "reference.png").is_file():
+        print("お手本の絵は reference.png に決まっている。" + ("色分けの絵 parts.png もある" if (d / "parts.png").is_file() else "次は、色分けの絵"))
         w("2_parts.txt", second); shutil.copyfile(d / "reference.png", o / "2-1_reference.png"); shutil.copyfile(lay, o / "2-2_layout.png")
         print(f"色分けの絵: {o / '2_parts.txt'}\n  1枚目（直す絵）2-1_reference.png、2枚目（参考の絵）2-2_layout.png\n  できた絵は {d / free(d, 'parts', '.png')}.png に。描き直すたびに、番号を増やす")
+        print(f"（お手本の絵を描き直すときだけ使う物: {ask}）")
     else:
-        print("色分けの絵を頼む文は、選んだお手本を reference.png という名前で置いてから、もう一度この命令を動かすとできる")
+        print(f"お手本の絵: {ask}\n色分けの絵を頼む文は、選んだお手本を reference.png という名前で置いてから、もう一度この命令を動かすとできる")
 
 
 if __name__ == "__main__":

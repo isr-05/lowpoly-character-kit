@@ -23,7 +23,7 @@ def main():
         except Exception as e:
             miss.append(pip); print(f"{pip}: 使えない（{type(e).__name__}）")
     exe = pathlib.Path(sys.executable).as_posix(); exe = f'"{exe}"' if " " in exe else exe
-    if miss: need.append(f"{' と '.join(miss)} を入れる: {exe} -m pip install {' '.join(miss)}" + ("（PowerShell では、先頭に & を付ける）" if " " in exe else "") + "\n    入れられないと出たら、仮想環境（python -m venv .venv）を作り、その中の Python で同じことをする")
+    if miss: need.append(f"{' と '.join(miss)} を入れる: {exe} -m pip install {' '.join(miss)}" + ("（PowerShell では、先頭に & を付ける）" if " " in exe else "") + "\n    入れられないと出たら、仮想環境（python -m venv .venv）を作り、その中の Python で同じことをする。そのあとの命令も、全部その Python で打つ（Windows は .venv/Scripts/python、Mac と Linux は .venv/bin/python）")
     for f in ("base/shape.py", "base/paint.py", "layouts/2.9_skirt_short.png", "prompts/reference.txt", "sample/shape.py", "tools/lib/body.py"):
         if not (ROOT / f).is_file(): need.append(f"{f} がない。このフォルダを取り直す")
     try:

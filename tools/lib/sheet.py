@@ -26,7 +26,7 @@ class Unseen(SystemExit):
 def load(path, lay):
     im = kit.picture(path)
     if abs(im.width / im.height - lay["W"] / lay["H"]) > .03:
-        kit.stop(f"{path.name} の縦横の比が下敷き（{lay['W']}×{lay['H']}）と違う。{'選んだお手本' if path.name == 'parts.png' else '下敷き'}を1枚目に渡して、横長 3:2 で描き直してもらう")
+        kit.stop(f"{path.name} の縦横の比が下敷き（{lay['W']}×{lay['H']}）と違う。まわりに白い余白を足して 3:2 にするか、{'選んだお手本' if path.name.startswith('parts') else '下敷き'}を1枚目に渡して、横長で描き直してもらう。引き伸ばしと、人を切る切り抜きはしない")
     a = np.array(im.resize((lay["W"], lay["H"]), Image.LANCZOS) if im.size != (lay["W"], lay["H"]) else im)
     if np.median(np.concatenate([a[:8], a[-8:]]).reshape(-1, 3), 0).min() < 240:
         kit.stop(f"{path.name} の背景が白でない。真っ白な背景で描き直してもらう")
@@ -118,10 +118,12 @@ def shrink(m, n):
     return m
 
 
-def span(who, q, part, z, axis=1, half=3):
+def span(who, q, part, z, half=3):
     """高さ z での、部品の左右の端（立体の単位）。無ければ None。"""
-    y = int(round(q["floor"] - z * q["ppu"])); s = (who[max(y - half, 0):y + half + 1, q["l"]:q["r"]] == IDS.index(part)).sum(0) >= half
-    x = np.flatnonzero(s)
+    y = int(round(q["floor"] - z * q["ppu"])); rows = who[max(y - half, 0):y + half + 1, q["l"]:q["r"]]; at = lambda p: (rows == IDS.index(p)).sum(0) >= half
+    x = np.flatnonzero(at(part))
+    if part == "hair" and q["deg"] == -90 and 1.03 < z < 1.16 and len(x):      # 横顔の瞳は、髪に似た色だと髪と読まれる。両わきが顔で、横の房より前（y が -.125 より前）にある所は、髪に数えない
+        face = np.pad(at("face"), 5); runs = [r for r in np.split(x, np.flatnonzero(np.diff(x) > 1) + 1) if not (face[r[0]:r[0] + 5].any() and face[r[-1] + 6:r[-1] + 11].any() and (r[0] + r[-1]) / 2 + q["l"] - q["cx"] > .125 * q["ppu"])]; x = np.concatenate(runs) if runs else x
     return ((x[0] + q["l"] - q["cx"]) / q["ppu"], (x[-1] + 1 + q["l"] - q["cx"]) / q["ppu"]) if len(x) > 1 else None
 
 
@@ -135,21 +137,21 @@ def rise(who, q, part):
 class Sheet:
     """キャラのフォルダのお手本と色分けを読み、立体と同じ単位で比べる。b（立体）を渡さなければ、絵だけを調べる。
     bad は、お手本を描き直す理由。notes は、見て決めてほしい所。"""
-    def __init__(self, d, b=None):
+    def __init__(self, d, b=None, ref="reference.png", chart="parts.png"):
         c = kit.features(d); png, lay = kit.layout(b or (c["bottom"], c["hair_length"])); self.trousers = (b.choice[0] if b else c["bottom"]) == "trousers"; self.b, self.lay, self.W, self.H = b, lay, lay["W"], lay["H"]; self.bad, self.notes, self.heads, self.raw = [], [], None, None
-        guide = np.array(Image.open(png).convert("RGB")); self.img = load(d / "reference.png", lay); mask = solid(self.img); self.chart = self.ref = self.at = None
+        guide = np.array(Image.open(png).convert("RGB")); self.guide = solid(guide); self.img = load(d / ref, lay); mask = self.alone = solid(self.img); self.figs = None; self.chart = self.ref = self.at = None
         faint = self.img.min(-1) < np.median(np.concatenate([self.img[:8], self.img[-8:]]).reshape(-1, 3), 0).min() - 6
         for i, v in enumerate(lay["views"]):                     # 白い髪や服でも、うすい影や、目・肌は残る。ほとんど何も無ければ、人がいない
             s = np.s_[:, max(int(v["cx"] - lay["ppu"] * .3), 0):int(v["cx"] + lay["ppu"] * .3)]
-            if faint[s].sum() < solid(guide)[s].sum() * .05: self.bad.append(f"reference.png の {i + 1} 人目がいない")
-        if not (d / "parts.png").is_file():
+            if faint[s].sum() < solid(guide)[s].sum() * .05: self.bad.append(f"{ref} の {i + 1} 人目がいない")
+        if not chart or not (d / chart).is_file():
             try:
-                if not self.bad: self.figs = figures(mask, lay, guide, "reference.png"); self.alike(self.figs, "reference.png")
+                if not self.bad: self.figs = figures(mask, lay, guide, ref); self.alike(self.figs, ref)
             except Unseen as e:                                  # 下敷きと同じ場所にいると見て進む
                 self.figs = figures(solid(guide), lay, guide, "layout"); self.notes.append(str(e).removeprefix("止まりました: ") + "（髪や服が白いせいなら、そのままでよい）")
             if b and not self.bad: self.mask = mask; self.widen(); mask = self.mask; self.raw = model_parts(b, self.figs, self.W, self.H)
             self.mask = mask; return
-        self.chart = load(d / "parts.png", lay); m = solid(self.chart); self.ref_figs = figures(m, lay, guide, "parts.png"); self.alike(self.ref_figs, "parts.png")
+        self.chart = load(d / chart, lay); m = solid(self.chart); self.ref_figs = figures(m, lay, guide, chart); self.alike(self.ref_figs, chart)
         if (a := d / "ask/2-1_reference.png").is_file() and not kit.same_picture(a, d / "reference.png"): self.bad.append("お手本の絵 reference.png が、色分けの絵を頼んだときの物と違う。prompt.py をもう一度動かして、色分けの絵も描き直す")
         hidden = [p for p, k in (("ear", "ear"), ("solid", "solid")) if c and not str(c.get(k, "")).strip()] + ([] if c else ["solid"])      # 特徴の表で「無い」とした部品は、色分けから探さない
         self.ref = chart_parts(self.chart, m, self.ref_figs, hidden); self.chart_faults()
@@ -175,6 +177,21 @@ class Sheet:
             r, n = (self.ref == IDS.index(p)).sum(), (self.mine == IDS.index(p)).sum()
             if n == 0 and r > 1000: self.notes.append(f"お手本には{PARTS[p][0]}があるが、立体にはない")
             if n > 0 and p in ("body", "sleeve", "skirt", "leg") and r < n / 2: self.notes.append(f"色分けの絵から、{PARTS[p][0]}をほとんど読み取れない。色が決まりと違うなら、色分けを描き直す")
+
+    def overlay(self, path):
+        """お手本の絵を、上の段で下敷きの輪郭（青い線）と、下の段で色分けの絵と重ねた図。お手本と色分けの重なりの割合を返す（色分けがなければ None）。2枚を切りかえて見るかわり。"""
+        W, H, lay = self.W, self.H, self.lay; top = (self.img * .62 + 255 * .38).astype(np.uint8); chin = []
+        for v, q in zip(lay["views"], self.figs):            # 下敷きを、人ごとに、床・背の高さ・左右の中心をそろえて重ねる
+            y, x = np.mgrid[0:H, q["l"]:q["r"]]; k = lay["ppu"] / q["ppu"]; gx = ((x - q["cx"]) * k + v["cx"]).round().astype(int); gy = (H - lay["floor"] - (q["floor"] - y) * k).round().astype(int); l = v["cx"] - lay["ppu"] * .5
+            z = np.where((gx >= max(l, 0)) & (gx < min(l + lay["ppu"], W)) & (gy >= 0) & (gy < H), self.guide[gy.clip(0, H - 1), gx.clip(0, W - 1)], False); c = int(q["floor"] - .982 * q["ppu"]); s = np.s_[:, q["l"]:q["r"]]
+            f = lambda k: np.logical_or.accumulate(k, 1) & np.logical_or.accumulate(k[:, ::-1], 1)[:, ::-1]; z = np.where((y < c), f(z), z); top[s][grow(z, 1) & ~shrink(z, 2)] = (40, 90, 220)      # あごより上は、白目の穴をふさぐ
+            # うすい帯の外にあごがあれば、頭身が違う
+            x, t = slice(max(int(q["cx"] - .42 * q["ppu"]), 0), int(q["cx"] + .42 * q["ppu"])), round(H / 1024 * 20); top[c - t:c + t, x] = top[c - t:c + t, x] * .8 + np.array((230, 60, 50)) * .2; top[c - 1:c + 1, x] = (230, 60, 50); chin.append((max(int(q["cx"] - .42 * q["ppu"]), 0), c - 26 - int(H * .10), "chin"))
+        y0, y1 = int(H * .10), int(H * .90); out, text, same = [top[y0:y1]], [(12, 6, "1  reference, with the outline of the layout in blue. The chin should be inside the pink band"), *chin], None
+        if self.ref is not None and self.at is not None:
+            a, b = self.alone, self.at >= 0; over = np.full((H, W, 3), 255, np.uint8); over[a & b] = (214, 214, 214); red, blue = a & ~grow(b, 2), b & ~grow(a, 2); over[red] = (224, 72, 60); over[blue] = (70, 120, 220); same = 1 - (red | blue).sum() / max((a | b).sum(), 1)
+            out.append(over[y0:y1]); text.append((12, y1 - y0 + 6, "2  red: only in the reference / blue: only in the colour chart"))
+        kit.save(kit.label(kit.column(out, 255), text), path); return same
 
     def widen(self):
         """長い房などで、立体がとなりの人の場所へはみ出すときだけ、4人のあいだを広げて並べ直す。大きさは変えない。"""
@@ -211,6 +228,7 @@ class Sheet:
             y = (q["floor"] - np.arange(self.H)) / q["ppu"]; x = np.nonzero((self.ref[:, q["l"]:q["r"]] == IDS.index("face")) & ((y > 1) & (y < 1.3))[:, None])[1]; seen.append((len(x) / q["ppu"] ** 2, (x.mean() + q["l"] - q["cx"]) / q["ppu"] if len(x) > 20 else 0))
         for i, (ok, want) in enumerate(((seen[0][0] > .02 and abs(seen[0][1]) < .045, "正面"), (seen[1][0] > .012 and .025 < seen[1][1] < .13, "右前（顔が画面の右寄り）"), (seen[2][1] > .08, "右（顔が画面の右端）"), (seen[3][0] < .008, "後ろ（顔が見えない）"))):
             if not ok: self.bad.append(f"{i + 1} 人目が、{'左を向いている。正しくは' if i in (1, 2) and seen[i][1] < -.025 else '正しい向きでない。正しくは'}{want}")
+        if max((s[1] - s[0] if (s := span(self.ref, F, "body", z)) else 0) for z in (.85, .80, .75)) < .19: self.notes.append("正面の胴の青い所が細すぎる。上着の前や、上着のあいだに見える服が、袖やスカートの色で塗られていれば、色分けを描き直す（胴は、前を開けた上着も中の服も、全部同じ青）")
         if (s := rise(self.ref, F, "shoe")) and s[0] > .015: self.bad.append("床に、影か文字がある")
 
     def table(self, who):
@@ -283,8 +301,8 @@ class Sheet:
                 x = im[c] = x.astype(float)
                 for v in range(-int(half * 20 - .1), int(half * 20 - .1) + 1):
                     p = round((half + v * .05) * k); x[:, p - (v == 0):p + 1 + (v == 0)] = x[:, p - (v == 0):p + 1 + (v == 0)] * .55 + np.array([70, 110, 200]) * .45
-                    if v % 2 == 0: text.append((c * (w + 8) + p + 3, r * (h + 8) + h - 20, f"{(v if i == 0 else -v) * .05:+.1f}"))
+                    if v % 2 == 0: text.append((c * (w + 8) + p, r * (h + 8) + h - 12, f"{(v if i == 0 else -v) * .05:+.1f}"))
                 for v in range(int(z0 * 20 + .1) + 1, 31):
-                    p = round((z1 - v * .05) * k); x[p:p + 1] = x[p:p + 1] * .55 + np.array([70, 110, 200]) * .45; text.append((c * (w + 8) + 3, r * (h + 8) + p + 1, f"{v * .05:.2f}"))
+                    p = round((z1 - v * .05) * k); x[p:p + 1] = x[p:p + 1] * .55 + np.array([70, 110, 200]) * .45; text.append((c * (w + 8) + 20, r * (h + 8) + p, f"{v * .05:.2f}"))
             rows.append(kit.row([x.astype(np.uint8) for x in im], 8))
-        kit.save(kit.label(kit.column([rows[0], np.full((8, rows[0].shape[1], 3), 236, np.uint8), rows[1]]), text, 16, (30, 60, 150)), path)
+        kit.save(kit.label(kit.column([rows[0], np.full((8, rows[0].shape[1], 3), 236, np.uint8), rows[1]]), text, 16, (30, 60, 150), centre=True), path)

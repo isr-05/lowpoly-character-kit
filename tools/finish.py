@@ -8,6 +8,7 @@ characters/名前/ にできる物:
   finished_face.png     顔の拡大
   finished_compare.png  上の段がお手本、中の段が立体、下の段が重ねた形（お手本があるとき）
   finished_turn.gif     一周回した動画
+  finished_turn.png     同じ動画から、30度おきの12コマを並べた図（動く絵を見られないとき用）
   texture.png           色画像
 """
 import sys, pathlib
@@ -16,16 +17,16 @@ import kit
 
 
 def tint(s, uv, tex):
-    """お手本と立体の、部品ごとの色の差を画面に出す。"""
+    """お手本と立体の、部品ごとの色の差を画面に出す。終わりの数は、明るい面の明るさの差（0〜255。プラスは立体のほうが明るい）。"""
     import numpy as np
     import check
     name = check.named(s); mine = {}
     for (p, _), q in zip(s.b.tris, uv):
         mine.setdefault(p, []).append(tex[tuple(np.clip(q.mean(0)[::-1].astype(int), 0, tex.shape[0] - 1))].astype(float))
-    print("色の差（お手本の明るい面と暗い面 / 立体の明るい面と暗い面）")
+    print("色の差（お手本の明るい面と暗い面 / 立体の明るい面と暗い面 / 明るい面の明るさの差。見本の完成形でも 15 までの差がある）")
     for p, (a, z) in s.colours().items():
         if c := mine.get(p) or (mine.get("hips") if p == "skirt" else None):
-            mid = np.median(c, 0); c = sorted([v for v in c if np.linalg.norm(v / max(v.mean(), 1) - mid / max(mid.mean(), 1)) < .25] or c, key=lambda v: v.sum()); h = lambda v: "".join(f"{int(x):02x}" for x in v); print(f"  {name[p]}: {a} {z} / {h(c[int(len(c) * .8)])} {h(c[int(len(c) * .15)])}")
+            mid = np.median(c, 0); c = sorted([v for v in c if np.linalg.norm(v / max(v.mean(), 1) - mid / max(mid.mean(), 1)) < .25] or c, key=lambda v: v.sum()); h = lambda v: "".join(f"{int(x):02x}" for x in v); up = c[int(len(c) * .8)]; print(f"  {name[p]}: {a} {z} / {h(up)} {h(c[int(len(c) * .15)])} / {up.mean() - np.mean([int(a[i:i + 2], 16) for i in (0, 2, 4)]):+.0f}")
 
 
 def main(name, turn=True):
@@ -42,6 +43,7 @@ def main(name, turn=True):
         kit.stop(f"{kit.where(e, 'paint.py')}: " + (str(e) if type(e) is ValueError else f"{type(e).__name__}: {e}"))
     C, B = getattr(kit.module(d / "paint.py"), "C", {}), kit.module(kit.ROOT / "base/paint.py").C      # もとの灰色のまま残っている欄
     if grey := [k for k, v in B.items() if v[:2] == v[2:4] == v[4:] and k != "pupil" and C.get(k) == v]: print(f"注意: paint.py の C に、もとの灰色のままの欄がある: {'、'.join(grey)}（その灰色でよければ、そのままでよい）")
+    if kept := [k for k in ("skin", "lash", "brow", "mouth") if k in C and C[k] == B[k]]: print(f"注意: paint.py の C に、はじめに入っていた色のままの欄がある: {'、'.join(kept)}（キャラの色と合っていれば、そのままでよい）")
     kit.save(tex, d / "texture.png"); out = d / f"{title}.glb"; new = d / f"{title}.part.glb"; glb.write(new, title, m["tri"], uv, tex)      # 調べ終わるまでは、別の名前で置く
 
     # 書き出したファイルを読み直して、数・高さ・色を確かめる
@@ -60,6 +62,8 @@ def main(name, turn=True):
     kit.save(kit.row(im[10:14]), d / "finished_face.png")
     if turn:
         g = [Image.fromarray(x).quantize(256, method=Image.Quantize.FASTOCTREE) for x in im[14:]]; g[0].save(d / "finished_turn.gif", save_all=True, append_images=g[1:], duration=80, loop=0)
+        kit.save(kit.column([kit.row(im[14 + i:14 + i + 24:4]) for i in (0, 24)]), d / "finished_turn.png")
+    elif (d / "finished_turn.gif").is_file(): print("注意: finished_turn.gif と finished_turn.png は、前に作った物のまま。渡す前に、--no-turn を付けずにもう一度動かす")
     if s:
         s.compare(m, d / "finished_compare.png")
         if s.ref is not None: tint(s, uv2, tex2)

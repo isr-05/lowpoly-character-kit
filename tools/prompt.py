@@ -24,11 +24,10 @@ def numbers(h, bottom, hair, ear, solid):
     if bottom == "trousers": n.update(t["trousers"])
     if hair == "long": n.update(t["long"]); f.update(t.get("long_words", {}))
     n["ear"] *= 0 if not ear else 2 if "both" in ear.lower() else 1
-    n["hair"] -= max(0, sum(n.values()) - t["limit"]) if n["ear"] else 0      # 両耳を出すときは、横の髪を減らして上限に収める
     if solid: n["solid"] = T["solid"]
-    if sum(n.values()) > t["limit"]:
-        kit.stop(f"約{h}頭身では、飾りを立体にする空きがない（合計 {sum(n.values())}、上限 {t['limit']}）。solid を空にして、painted に書く")
-    return n, f, t["heights"], t["limit"]
+    if solid and sum(n.values()) > t["target"]:      # 両耳を出して目標を少し超えるのはよい。髪は減らさない
+        kit.stop(f"約{h}頭身では、突き出る飾りを立体にしない（足すと合計 {sum(n.values())}、目標 {t['target']}）。solid を空にして、painted に書く")
+    return n, f, t["heights"], t["target"]
 
 
 def features(d):

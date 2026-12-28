@@ -25,8 +25,9 @@ class ShapeError(ValueError):
 
 
 class Body:
-    def __init__(self, limit=256):
-        self.limit, self.pos, self.part_of, self.tris = limit, {}, {}, []      # tris は (部品, (点, 点, 点))
+    def __init__(self, target=256, limit=280):
+        self.target, self.limit = target, limit      # 目標の数と、超えたら止まる数
+        self.pos, self.part_of, self.tris = {}, {}, []      # tris は (部品, (点, 点, 点))
 
     # ---- 点
     def v(self, part, mirror=True, **pts):
@@ -167,7 +168,7 @@ class Body:
             del self.pos[n], self.part_of[n]
         c, n = self.count()
         if strict and n > self.limit:
-            raise ShapeError(f"ポリゴンが多すぎる: {n}（上限 {self.limit}、{n - self.limit} 多い）。部品ごとの数: " + "、".join(f"{PARTS[k][0]} {v}" for k, v in c.items()))
+            raise ShapeError(f"ポリゴンが多すぎる: {n}（目標 {self.target}、上限 {self.limit}。上限より {n - self.limit} 多い）。部品ごとの数: " + "、".join(f"{PARTS[k][0]} {v}" for k, v in c.items()))
         self._orient()
         return self
 

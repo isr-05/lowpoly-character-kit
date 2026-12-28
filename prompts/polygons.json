@@ -1,8 +1,9 @@
 {
-  "_note": "頭身ごとのポリゴン（三角形）の割り振り。左右の合計。count は短い髪とスカートのとき、trousers と long は、そのとき上書きする数。heights は床を 0、頭のてっぺんを 100 とした高さ。2.9 の count は sample/、trousers と long は base/ を数えた値。ほかの頭身は、まだ立体を作って確かめていない目安。",
+  "_note": "頭身ごとのポリゴン（三角形）の割り振り。左右の合計。count は短い髪とスカートのとき、trousers と long は、そのとき上書きする数。target は目標の数。limit は、髪や服の形のために足すときの上限（目標の約1割増し）。heights は床を 0、頭のてっぺんを 100 とした高さ。2.9 の count は sample/、trousers と long は base/ を数えた値。ほかの頭身は、まだ立体を作って確かめていない目安。",
   "solid": 16,
   "2.4": {
-    "limit": 240,
+    "target": 240,
+    "limit": 264,
     "count": {"hair": 71, "face": 12, "eyes": 22, "ear": 3, "neck": 6, "torso": 20, "sleeves": 32, "hands": 12, "skirt": 20, "hips": 0, "legs": 24, "shoes": 18},
     "trousers": {"skirt": 0, "hips": 12, "legs": 32, "shoes": 16},
     "long": {"hair": 73, "shoes": 16},
@@ -10,7 +11,8 @@
     "words": {"torso": "a short trapezoid box: front, back and two sides, folded once at the armpit", "sleeves": "each arm, sleeve and bare skin alike, is one four-sided tube in 2 segments from the shoulder to the wrist", "hands": "each hand is one small mitten wedge", "skirt": "10 long flat panels in a single row all the way round", "hips": "one short box that closes at the crotch", "legs": "each leg is a three-sided tube in 2 segments that meet at the knee", "trouser_legs": "each trouser leg is a four-sided tube in 2 segments that meet at the knee", "shoes": "each shoe is one low wedge"}
   },
   "2.9": {
-    "limit": 256,
+    "target": 256,
+    "limit": 280,
     "count": {"hair": 71, "face": 12, "eyes": 22, "ear": 3, "neck": 6, "torso": 20, "sleeves": 32, "hands": 16, "skirt": 24, "hips": 0, "legs": 24, "shoes": 26},
     "trousers": {"skirt": 0, "hips": 10, "legs": 32},
     "long": {"hair": 80, "hands": 12, "shoes": 18},
@@ -19,7 +21,8 @@
     "long_words": {"hands": "each hand is one small mitten wedge", "shoes": "each shoe is one low wedge"}
   },
   "4": {
-    "limit": 400,
+    "target": 400,
+    "limit": 440,
     "count": {"hair": 82, "face": 12, "eyes": 22, "ear": 4, "neck": 8, "torso": 28, "sleeves": 48, "hands": 26, "skirt": 40, "hips": 0, "legs": 48, "shoes": 36},
     "trousers": {"skirt": 0, "hips": 18, "legs": 64},
     "long": {"hair": 106},
@@ -27,7 +30,8 @@
     "words": {"torso": "a trapezoid box: front, back and two sides, folded at the chest and at the armpit", "sleeves": "each arm, sleeve and bare skin alike, is one four-sided tube in 3 segments from the shoulder to the wrist", "hands": "each hand is a mitten with a separate thumb wedge", "skirt": "10 panels, each folded once across at the same height all the way round, so 2 rows", "hips": "one short box, folded once at the hip, that closes at the crotch", "legs": "each leg is a four-sided tube in 3 segments: thigh, upper shin, lower shin", "trouser_legs": "each trouser leg is a four-sided tube in 4 segments: upper thigh, lower thigh, shin, hem", "shoes": "each shoe is a low wedge with a toe slope and a heel side"}
   },
   "5.2": {
-    "limit": 600,
+    "target": 600,
+    "limit": 660,
     "count": {"hair": 108, "face": 12, "eyes": 22, "ear": 4, "neck": 12, "torso": 54, "sleeves": 80, "hands": 32, "skirt": 60, "hips": 0, "legs": 96, "shoes": 44},
     "trousers": {"skirt": 0, "hips": 24, "legs": 96},
     "long": {"hair": 148},

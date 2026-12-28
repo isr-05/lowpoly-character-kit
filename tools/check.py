@@ -83,7 +83,8 @@ def problems(d, b):
     lift = {p: [y - b.pos[v][1] for q, t in b.tris if q == p for v in t if (y := b.front(("face",), b.pos[v][0], b.pos[v][2])) is not None] for p in PLATES}      # 目・眉・口が、顔から浮いている長さ
     if off := [PARTS[p][0] for p in PLATES if lift[p] and not 0 < min(lift[p]) <= max(lift[p]) < .015]: bad.append(f"顔から離れすぎているか、顔の中に入っている: {'、'.join(off)}（b.on_face の2つ目の値は .001〜.010 にする）")
     if lift["eyewhite"] and lift["iris"] and min(lift["iris"]) <= min(lift["eyewhite"]): bad.append("瞳が白目より奥にある（b.on_face の2つ目の値を、白目より大きくする）")
-    if n > b.limit: bad.append(f"ポリゴンが {n - b.limit} 多い")
+    if n > b.limit: bad.append(f"ポリゴンが上限の {b.limit} より {n - b.limit} 多い")
+    elif n > b.target: notes.append(f"ポリゴンが目標の {b.target} より {n - b.target} 多い（上限 {b.limit} 以内）。髪や服の形に必要な分なら、このまま進めてよい。使う人に見せるとき、ポリゴンの合計と、何の形に足したかを伝える")
     if not 2.75 <= b.heads() <= 3.05:
         k = max((v for v in b.pos if b.part_of[v] == "hair"), key=lambda v: b.pos[v][2]); bad.append(f"頭身が約2.9から外れている（{b.heads():.2f}頭身。髪のいちばん高い点は {k} で z={b.pos[k][2]:.3f}。頭のてっぺん 1.5 より上へ出る毛は、部品 solid で作る）")
     z = [b.pos[v][2] for p, t in b.tris if p != "solid" for v in t]
@@ -180,7 +181,7 @@ def only_sheet(name):
 def main(name, full=False):
     from body import PARTS
     d = kit.folder(name); b = kit.shape(d, strict=False); c, n = b.count(); bad, notes, x = problems(d, b)
-    print(f"ポリゴン {n}（上限 {b.limit}、残り {b.limit - n}）、{b.heads():.2f}頭身"); print("  " + "、".join(f"{PARTS[p][0]} {c[p]}" for p in PARTS if c[p]))
+    print(f"ポリゴン {n}（目標 {b.target}、上限 {b.limit}）、{b.heads():.2f}頭身"); print("  " + "、".join(f"{PARTS[p][0]} {c[p]}" for p in PARTS if c[p]))
     print("突き抜け: なし" if not x else f"突き抜け: {len(x)} 組")
     for p, t, q, u in x[: None if full else 6]: print(f"  {PARTS[p][0]}（{' '.join(t)}）と {PARTS[q][0]}（{' '.join(u)}）")
     pictures(d, b)

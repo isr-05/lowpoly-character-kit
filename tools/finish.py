@@ -68,7 +68,7 @@ def main(name, turn=True):
             new.replace(out)
         except PermissionError:
             new.unlink(); kit.stop(f"{out.name} を、ほかのソフトが開いている。閉じてから、もう一度動かす")
-    print(f"{out if not bad else new}\nポリゴン {n}（上限 {b.limit}）、{b.heads():.1f}頭身、高さ {tall:.2f}、ファイルの大きさ {(out if not bad else new).stat().st_size / 1024:.0f} KB")
+    print(f"{out if not bad else new}\nポリゴン {n}（目標 {b.target}、上限 {b.limit}）、{b.heads():.1f}頭身、高さ {tall:.2f}、ファイルの大きさ {(out if not bad else new).stat().st_size / 1024:.0f} KB")
     print("合格: 書き出したファイルを読み直して、ポリゴン数・点の位置・色が元と同じだった" if not bad else "不合格: " + "、".join(bad)); return 1 if bad else 0
 
 

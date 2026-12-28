@@ -74,7 +74,7 @@ def module(path):
 def shape(d, strict=True):
     """shape.py を読んで、体を組む。"""
     from body import Body, ShapeError
-    m = module(d / "shape.py"); b = Body(json.loads((ROOT / "prompts/polygons.json").read_text(encoding="utf-8"))["2.9"]["limit"])
+    m = module(d / "shape.py"); t = json.loads((ROOT / "prompts/polygons.json").read_text(encoding="utf-8"))["2.9"]; b = Body(t["target"], t["limit"])
     for k, ok in (("BOTTOM", ("skirt", "trousers")), ("HAIR", ("short", "long")), ("EARS", ("", "right", "left", "both"))):
         if (v := getattr(m, k, ok[0])) not in ok: stop(f"shape.py の {k} に書けるのは " + "、".join(f'"{x}"' for x in ok) + f"（いまは {v!r}）")
     try:

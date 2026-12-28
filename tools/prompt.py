@@ -14,16 +14,22 @@ import kit
 
 BUILD = {"2.4": "a very large head on a very short body", "2.9": "a large head on a short body", "4": "a childlike figure with clearly visible legs", "5.2": "a slender figure with a small head and long legs"}
 CHOICE = {"bottom": ("skirt", "trousers"), "hair_length": ("short", "long")}
+TAILS = {"twin": "The hair is tied in two tails, one at each side of the head", "pony": "The hair is tied in one tail at the back of the head"}
+TAIL = " {0}. Each tail is a separate closed tube of about {1} flat triangles: pinched narrow where it is tied, fullest just below that, then tapering to one sharp point. {2} It keeps the same length and the same height in every view that shows it. The chart does not show it; add it to the head at the place and with the length it has in the second image."
+CLEAR = {"twin": "It hangs clear of the cheek, the shoulder and the arm, with a thin gap of white background between.", "pony": "In the side view it hangs clear of the back of the neck and the back of the top, with a thin gap of white background between. From the front, whatever lies behind the head and the body stays hidden."}
 MUST = ("kind", "hair", "eyes", "mouth", "top", "sleeves", "bottom_look", "shoes")
 MAY_BE_EMPTY = ("hair_side", "ear", "legs", "marks", "solid", "painted")
 
 
-def numbers(h, bottom, hair, ear, solid):
+def numbers(h, bottom, hair, ear, solid, tails=""):
     """部品ごとのポリゴン数の割り振り。"""
     T = json.loads((kit.ROOT / "prompts/polygons.json").read_text(encoding="utf-8")); t = T[h]; n, f = dict(t["count"]), dict(t["words"])
     if bottom == "trousers": n.update(t["trousers"])
     if hair == "long": n.update(t["long"]); f.update(t.get("long_words", {}))
+    if tails:      # 房の分を足し、後ろ髪が減る分を引く。手と靴は、簡単な形にする
+        k = T["tails"]; n["hair"] += k[tails] - k["less"][hair]; n.update({p: t["long"][p] for p in ("hands", "shoes") if p in t["long"]}); f.update(t.get("long_words", {}))
     n["ear"] *= 0 if not ear else 2 if "both" in ear.lower() else 1
+    if tails and bottom == "skirt" and sum(n.values()) > t["limit"]: n["skirt"] -= 4; f["skirt"] = f["skirt"].split(", with one extra fold")[0]      # 上限に収まらないときは、スカートの折れ目を省く
     if solid: n["solid"] = T["solid"]
     if solid and sum(n.values()) > t["target"]:      # 両耳を出して目標を少し超えるのはよい。髪は減らさない
         kit.stop(f"約{h}頭身では、突き出る飾りを立体にしない（足すと合計 {sum(n.values())}、目標 {t['target']}）。solid を空にして、painted に書く")
@@ -38,16 +44,17 @@ def features(d):
     for k, ok in CHOICE.items():
         if c[k] not in ok: kit.stop(f"features.json の {k} は {' か '.join(ok)}")
     if empty := [k for k in MUST if not c[k].strip()]: kit.stop(f"features.json の空にできない欄: {'、'.join(empty)}")
+    if (c.get("tails") or "") not in ("", *TAILS): kit.stop("features.json の tails は " + " か ".join(TAILS) + "。結んでいなければ空にする")
     if d.name != "sample":
         old = json.loads((kit.ROOT / "sample/features.json").read_text(encoding="utf-8"))
         if same := [k for k in (*MUST[1:], *MAY_BE_EMPTY) if c[k] and c[k] == old[k]]: print(f"注意: 見本の文のままの欄がある: {'、'.join(same)}")
-    return {**{k: c[k].strip().rstrip(".") for k in keys}, "left_out": str(c.get("left_out") or "").strip().rstrip(".")}
+    return {**{k: c[k].strip().rstrip(".") for k in keys}, "tails": c.get("tails") or "", "left_out": str(c.get("left_out") or "").strip().rstrip(".")}
 
 
 def build(h, c):
-    up = lambda s: s[:1].upper() + s[1:]; n, f, z, _ = numbers(h, c["bottom"], c["hair_length"], c["ear"], c["solid"]); skirt = c["bottom"] == "skirt"; also = f" {up(c['legs'])}." if c["legs"] else ""
+    up = lambda s: s[:1].upper() + s[1:]; n, f, z, _ = numbers(h, c["bottom"], c["hair_length"], c["ear"], c["solid"], c["tails"]); skirt = c["bottom"] == "skirt"; also = f" {up(c['legs'])}." if c["legs"] else ""
     v = {**c, **{"n_" + k: x for k, x in n.items()}, **{"f_" + k: x for k, x in f.items()}, **{"h_" + k: x for k, x in z.items()},
-         "KIND": c["kind"], "n_body": n["neck"] + n["torso"], "HEADS": h, "TOTAL": sum(n.values()), "HEAD": 100 - z["chin"], "BUILD": BUILD[h], "f_sleeves_up": up(f["sleeves"]), "sleeves": up(c["sleeves"]), "shoes": up(c["shoes"]),
+         "KIND": c["kind"], "TAILS": TAIL.format(TAILS[c["tails"]], {"twin": 15, "pony": 20}[c["tails"]], CLEAR[c["tails"]]) if c["tails"] else "", "n_body": n["neck"] + n["torso"], "HEADS": h, "TOTAL": sum(n.values()), "HEAD": 100 - z["chin"], "BUILD": BUILD[h], "f_sleeves_up": up(f["sleeves"]), "sleeves": up(c["sleeves"]), "shoes": up(c["shoes"]),
          "EAR": c["ear"] or "both ears are hidden under the hair", "EAR_COLOUR": f"- ear: coral red, rim and inside alike. {up(c['ear'])}. Fill its whole outline from the first image in every view that shows it, the front view included; no hair colour inside that outline\n" if c["ear"] else "",
          "EAR_HIDDEN": " Which ear shows follows the list below, not the chart." if c["ear"] else " The coral ear on the chart is not part of this figure; hair covers its place.",
          "MARKS": (f"Also on the figure: {c['marks']}. " if c["marks"] else "") + (f"Flat painted colour on the facets, not extra geometry: {c['painted']}." if c["painted"] else "") + (f"{' ' if c['painted'] else ''}Left out of this figure on purpose: {c['left_out']}. Where the second image shows them, draw the plain hair, skin or cloth that lies underneath." if c.get("left_out") else "") + "\n",

@@ -111,7 +111,7 @@ def hits(A, B):
 
 PAIRS = {      # 突き抜けを数える組
     "脚とスカート": ("leg shoe", "skirt"), "左右の脚": ("leg_l shoe_l", "leg_r shoe_r"), "腕と頭": ("sleeve hand", "hair hairin face ear"), "腕と上の服": ("sleeve hand", "body"), "腕と下の服": ("sleeve hand", "skirt hips"), "腕と脚": ("sleeve hand", "leg shoe"), "左右の腕": ("sleeve_l hand_l", "sleeve_r hand_r"),
-    "上の服とスカート": ("body", "skirt"), "髪と服": ("hair", "body sleeve"), "顔と服": ("face ear hairin", "body"),
+    "上の服とスカート": ("body", "skirt"), "髪と服": ("hair", "body sleeve"), "髪と下の服": ("hair", "skirt hips"), "髪と脚": ("hair", "leg shoe"), "顔と服": ("face ear hairin", "body"),
 }
 
 

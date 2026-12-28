@@ -95,14 +95,18 @@ def main(name, gif=True):
     if off > 1e-4: bad.append(f"読み直した形が、計算した形と違う（{off:.4f}）")
 
     # 図
-    big = dict(size=(256, 330), ppu=205, floor=14); near = dict(size=(256, 330), ppu=370, floor=-int(370 * .65)); small = dict(size=(150, 215), ppu=132, floor=10); mid = dict(size=(200, 270), ppu=166, floor=12); steps = 60
-    jobs = [(d, a, uv, tex, {**(near if set(a) == {"blink"} else big), "deg": g, "cx": 97 if g == -90 else 128}) for a in m.POSES.values() for g in (0, -32, -90)] + [(d, fn(i / 8), uv, tex, {**small, "deg": g, "cx": 54 if g == -90 else 75}) for _, fn in m.MOVES.values() for g in (-32, -90) for i in range(8)]
-    if gif: jobs += [(d, fn(i * .05 / sec % 1), uv, tex, {**mid, "deg": -32}) for i in range(steps) for sec, fn in m.MOVES.values()]
+    looks = [(a, g) for a in m.POSES.values() if set(a) != {"blink"} for g in (0, -32, -90)]; clips = [fn(i / 8) for _, fn in m.MOVES.values() for i in range(8)]; steps = 60; turns = [fn(i * .05 / sec % 1) for i in range(steps) for sec, fn in m.MOVES.values()]
+    def fit(v, deg, cx, poses):      # 髪や手がはみ出すときだけ、図の枠を広げる
+        q = np.concatenate([r.pose(a)[0] for a in poses]); x = q @ render.camera(deg)[0] * v["ppu"]; left = max(cx, int(np.ceil(6 - x.min()))); return {**v, "deg": deg, "cx": left, "size": (left + max(v["size"][0] - cx, int(np.ceil(x.max() + 6))), max(v["size"][1], int(np.ceil(q[:, 2].max() * v["ppu"] + v["floor"] + 4))))}
+    big = dict(size=(256, 330), ppu=205, floor=14); near = dict(size=(256, 330), ppu=370, floor=-int(370 * .65)); small = dict(size=(150, 215), ppu=132, floor=10); mid = dict(size=(200, 270), ppu=166, floor=12)
+    big = {g: fit(big, g, 97 if g == -90 else 128, [a for a, h in looks if h == g]) for g in (0, -32, -90)}; small = {g: fit(small, g, 54 if g == -90 else 75, clips) for g in (-32, -90)}; mid = fit(mid, -32, 100, turns)
+    jobs = [(d, a, uv, tex, {**near, "deg": g, "cx": 97 if g == -90 else 128} if set(a) == {"blink"} else big[g]) for a in m.POSES.values() for g in (0, -32, -90)] + [(d, fn(i / 8), uv, tex, small[g]) for _, fn in m.MOVES.values() for g in (-32, -90) for i in range(8)]
+    if gif: jobs += [(d, a, uv, tex, mid) for a in turns]
     im = render.run(draw, jobs); p, w = 3 * len(m.POSES), 16 * len(m.MOVES)
     poses = [kit.label(kit.row(im[i:i + 3]), [(8, 6, k)], 18) for i, k in zip(range(0, p, 3), m.POSES)]; kit.save(kit.column([kit.row(poses[i:i + 3], 6) for i in range(0, len(poses), 3)]), d / "rig_poses.png")
     kit.save(kit.column([kit.label(kit.row(im[p + 8 * i:p + 8 * i + 8]), [(6, 4, k)] if k else [], 16) for i, k in enumerate(x for k in m.MOVES for x in (k, ""))]), d / "rig_frames.png")
     if gif:
-        k = len(m.MOVES); g = [kit.column([kit.label(kit.row(x[j:j + 3]), [(200 * i + 8, 6, n) for i, n in enumerate(list(m.MOVES)[j:j + 3])], 16) for j in range(0, k, 3)]) for x in (im[p + w + k * i:p + w + k * i + k] for i in range(steps))]
+        k = len(m.MOVES); g = [kit.column([kit.label(kit.row(x[j:j + 3]), [(mid["size"][0] * i + 8, 6, n) for i, n in enumerate(list(m.MOVES)[j:j + 3])], 16) for j in range(0, k, 3)]) for x in (im[p + w + k * i:p + w + k * i + k] for i in range(steps))]
         g = [Image.fromarray(x).quantize(128, method=Image.Quantize.FASTOCTREE) for x in g]; g[0].save(d / "rig_motions.gif", save_all=True, append_images=g[1:], duration=50, loop=0)
     if not bad:
         try:

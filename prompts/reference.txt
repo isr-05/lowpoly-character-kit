@@ -7,7 +7,7 @@ THE SUBJECT OF THIS IMAGE IS THE POLYGONS. The whole figure is made of about {TO
 The edges have no drawn lines. They are visible because the tone changes in one clear crisp step from facet to facet, like folded paper.
 
 HOW MANY TRIANGLES THE MAIN PARTS HAVE (whole figure, both sides together):
-- Hair about {n_hair}: {hair}. A fan of flat triangles around the crown, then rows of big flat panels going down.{hair_side}
+- Hair about {n_hair}: {hair}. A fan of flat triangles around the crown, then rows of big flat panels going down.{TAILS}{hair_side}
 - Face about {n_face}: two large cheek planes that meet along the centre line of the face and angle back to each side, plus small planes for the chin.
 - Eyes, the most carefully shaped part of the figure: {eyes}. Both eyes are made the same way. Each eye has one small white highlight of the same size and the same brightness, at the upper left of the iris. Draw the iris and the pupil with the outline they have in the second image; the square brown shapes on the chart only mark where the eyes sit. In the three-quarter view a clear strip of cheek stays visible beyond the far eye, so the whole far eye can be seen. The mouth is {mouth}, drawn in all three views that show the face.
 - Ears: {EAR}.

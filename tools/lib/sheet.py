@@ -147,7 +147,7 @@ class Sheet:
                 if not self.bad: self.figs = figures(mask, lay, guide, "reference.png"); self.alike(self.figs, "reference.png")
             except Unseen as e:                                  # 下敷きと同じ場所にいると見て進む
                 self.figs = figures(solid(guide), lay, guide, "layout"); self.notes.append(str(e).removeprefix("止まりました: ") + "（髪や服が白いせいなら、そのままでよい）")
-            if b and not self.bad: self.raw = model_parts(b, self.figs, self.W, self.H)
+            if b and not self.bad: self.mask = mask; self.widen(); mask = self.mask; self.raw = model_parts(b, self.figs, self.W, self.H)
             self.mask = mask; return
         self.chart = load(d / "parts.png", lay); m = solid(self.chart); self.ref_figs = figures(m, lay, guide, "parts.png"); self.alike(self.ref_figs, "parts.png")
         if (a := d / "ask/2-1_reference.png").is_file() and not kit.same_picture(a, d / "reference.png"): self.bad.append("お手本の絵 reference.png が、色分けの絵を頼んだときの物と違う。prompt.py をもう一度動かして、色分けの絵も描き直す")
@@ -169,11 +169,28 @@ class Sheet:
         if off: self.notes.append(f"お手本と色分けで、{'・'.join(map(str, off))} 人目の大きさが違う。髪や服が白いせいでなければ、床の影を消すか、色分けを描き直す")
         self.mask = mask | (self.at >= 0); both = figures(self.mask, lay, guide, "reference.png"); self.figs = [{**p, "l": q["l"], "r": q["r"]} if ok else q for p, q, ok in zip(alone, both, sure)]
         if not b: return
+        self.widen()
         self.raw = model_parts(b, self.figs, self.W, self.H); self.mine = np.array([IDS.index(MERGE.get(p, p)) for p in IDS] + [-1])[self.raw]; self.mine = smooth(self.mine, self.mine >= 0)
         for p in CHART:                                          # 片方にだけある部品
             r, n = (self.ref == IDS.index(p)).sum(), (self.mine == IDS.index(p)).sum()
             if n == 0 and r > 1000: self.notes.append(f"お手本には{PARTS[p][0]}があるが、立体にはない")
             if n > 0 and p in ("body", "sleeve", "skirt", "leg") and r < n / 2: self.notes.append(f"色分けの絵から、{PARTS[p][0]}をほとんど読み取れない。色が決まりと違うなら、色分けを描き直す")
+
+    def widen(self):
+        """長い房などで、立体がとなりの人の場所へはみ出すときだけ、4人のあいだを広げて並べ直す。大きさは変えない。"""
+        T = kit.mesh(self.b)["tri"].reshape(-1, 3); X = [T @ render.camera(q["deg"])[0] * q["ppu"] for q in self.figs]
+        if all(q["cx"] + x.min() >= q["l"] and q["cx"] + x.max() <= q["r"] for q, x in zip(self.figs, X)): return
+        two = self.figs, (self.ref_figs if self.ref is not None else self.figs); at, move = 0, []
+        for i, x in enumerate(X):
+            c = self.figs[i]["cx"]; left = int(np.ceil(max(8 - x.min(), *(c - g[i]["l"] for g in two)))); right = int(np.ceil(max(8 + x.max(), *(g[i]["r"] - c for g in two)))); move.append((at, at + left - int(np.floor(c)), at + left + right)); at += left + right
+        def spread(a, figs, empty):
+            if a is None: return None
+            z = np.full((a.shape[0], at, *a.shape[2:]), empty, a.dtype)
+            for q, (_, d, _) in zip(figs, move): z[:, q["l"] + d:q["r"] + d] = a[:, q["l"]:q["r"]]
+            return z
+        self.img, self.mask, self.at = spread(self.img, two[0], 255), spread(self.mask, two[0], False), spread(self.at, two[0], -1); self.chart, self.ref = spread(self.chart, two[1], 255), spread(self.ref, two[1], -1); self.W = at
+        self.figs, new = ([{**q, "cx": q["cx"] + d, "l": l, "r": r} for q, (l, d, r) in zip(g, move)] for g in two)
+        if self.ref is not None: self.ref_figs = new
 
     def same_picture(self, mask, alone, m):
         """お手本と色分けが、同じ絵から作った組か。白い服のお手本は、形が欠けて見えるだけで、はみ出さない。"""
@@ -255,17 +272,19 @@ class Sheet:
 
     def close_up(self, m, path, k=900):
         """頭を拡大し、shape.py と同じ座標の目盛りを付けた図。上の段が正面（横 x、縦 z）、下の段が本人の右から（横 y、縦 z）。左から お手本、色分け、立体。"""
-        z0, z1, half = .90, 1.54, .38; w, h = round(half * 2 * k), round((z1 - z0) * k); rows, text = [], []
+        hair = m["tri"][[p == "hair" for p in m["parts"]]].reshape(-1, 3); z0, z1, half = .90, 1.54, .38
+        if self.b.tails or self.b.choice[1] == "long": z0 = max(.40, min(z0, np.floor(hair[:, 2].min() * 20 - .5) / 20)); half = max(half, np.ceil(np.abs(hair[:, :2]).max() * 20 + .5) / 20); k = 700      # 結んだ髪や長い髪の先まで入れる
+        w, h = round(half * 2 * k), round((z1 - z0) * k); rows, text = [], []
         def cut(img, q):                                     # お手本から頭の所を切り出して拡大する
-            x, y = q["cx"], q["floor"]; s = q["ppu"]; return np.array(Image.fromarray(img).transform((w, h), Image.EXTENT, (x - half * s, y - z1 * s, x + half * s, y - z0 * s), Image.BICUBIC, fillcolor=(255, 255, 255)))
+            x, y = q["cx"] - q["l"], q["floor"]; s = q["ppu"]; return np.array(Image.fromarray(img[:, q["l"]:q["r"]]).transform((w, h), Image.EXTENT, (x - half * s, y - z1 * s, x + half * s, y - z0 * s), Image.BICUBIC, fillcolor=(255, 255, 255)))
         for i, r in ((0, 0), (2, 1)):
             a = render.draw({**m, "size": (w, h), "ppu": k, "floor": -round(z0 * k), "deg": self.figs[i]["deg"], "bg": 255, "ss": 2, "lines": True}); im = [cut(self.img, self.figs[i])] + ([cut(self.chart, self.ref_figs[i])] if self.chart is not None else []) + [a]
             for c, x in enumerate(im):
                 x = im[c] = x.astype(float)
-                for v in range(-7, 8):
+                for v in range(-int(half * 20 - .1), int(half * 20 - .1) + 1):
                     p = round((half + v * .05) * k); x[:, p - (v == 0):p + 1 + (v == 0)] = x[:, p - (v == 0):p + 1 + (v == 0)] * .55 + np.array([70, 110, 200]) * .45
                     if v % 2 == 0: text.append((c * (w + 8) + p + 3, r * (h + 8) + h - 20, f"{(v if i == 0 else -v) * .05:+.1f}"))
-                for v in range(19, 31):
+                for v in range(int(z0 * 20 + .1) + 1, 31):
                     p = round((z1 - v * .05) * k); x[p:p + 1] = x[p:p + 1] * .55 + np.array([70, 110, 200]) * .45; text.append((c * (w + 8) + 3, r * (h + 8) + p + 1, f"{v * .05:.2f}"))
             rows.append(kit.row([x.astype(np.uint8) for x in im], 8))
         kit.save(kit.label(kit.column([rows[0], np.full((8, rows[0].shape[1], 3), 236, np.uint8), rows[1]]), text, 16, (30, 60, 150)), path)

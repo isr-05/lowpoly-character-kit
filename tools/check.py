@@ -45,7 +45,7 @@ def head(b):
     """頭まわりの、図を見落としやすい所。(裏側が見える割合の一番大きい向き, 前髪にかくれる目の割合, 前髪が顔より前へ出る長さ)"""
     import numpy as np
     from render import trace, camera, IDS, part_map
-    m = kit.mesh(b); W, H, ppu, floor = 400, 640, 395, 22; part = np.array(m["parts"]); T = m["tri"]; n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); z = (H - np.arange(H) - floor) / ppu; see = lambda keep, deg: part_map(list(part[keep]), T[keep], deg, W, H, ppu, floor, W / 2)
+    m = kit.mesh(b); W, H, ppu, floor = kit.frame(m["tri"], (0, 45, -90), 395, 400), 640, 395, 22; part = np.array(m["parts"]); T = m["tri"]; n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); z = (H - np.arange(H) - floor) / ppu; see = lambda keep, deg: part_map(list(part[keep]), T[keep], deg, W, H, ppu, floor, W / 2)
     back = []
     for deg, name in ((-32, "本人の右前"), (32, "本人の左前"), (-90, "本人の右"), (180, "後ろ"), (90, "本人の左")):
         who = trace(m["parts"], T, deg, W, H, ppu, floor)[0]; hit = who >= 0; away = (n @ camera(deg)[2] > 0) & ~np.isin(part, ("hairin", "eyewhite", "iris", "lash", "brow", "mouth"))
@@ -59,9 +59,9 @@ def holes(b):
     """首から下で、裏側が見える部品。[(見える割合, 部品, 向き)]。正しい形では、どの部品も 0.001 より小さい。袖だけは、口の見えない正面・後ろと、ほかの向きに分ける。"""
     import numpy as np
     from render import trace, camera
-    m = kit.mesh(b); T = m["tri"]; n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); part = np.append(m["parts"], ""); out = {}
+    m = kit.mesh(b); T = m["tri"]; n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); part = np.append(m["parts"], ""); out = {}; W = kit.frame(T, (0, 45, -45, -90), 395, 400)
     for deg, name in ((0, "正面"), (-45, "本人の右前"), (-90, "本人の右"), (180, "後ろ"), (90, "本人の左"), (45, "本人の左前")):
-        who = trace(m["parts"], T, deg, 400, 640, 395, 22)[0]; hit = who >= 0; see = part[who[hit & np.append(n @ camera(deg)[2] > 0, False)[who]]]
+        who = trace(m["parts"], T, deg, W, 640, 395, 22)[0]; hit = who >= 0; see = part[who[hit & np.append(n @ camera(deg)[2] > 0, False)[who]]]
         for p in ("body", "sleeve", "hand", "skirt", "hips", "leg", "shoe"): k = (p, p == "sleeve" and deg in (0, 180)); out[k] = max(out.get(k, (0,)), ((see == p).sum() / hit.sum(), p, name))
     return list(out.values())
 
@@ -90,6 +90,7 @@ def problems(d, b):
     z = [b.pos[v][2] for p, t in b.tris if p != "solid" for v in t]
     if abs(max(z) - min(z) - 1.5) > .03: bad.append(f"全身の高さが 1.5 から離れている（{max(z) - min(z):.3f}。床は 0、頭のてっぺんは 1.5）")
     if f.get("bottom") and (f["bottom"], f.get("hair_length")) != b.choice: bad.append("shape.py の BOTTOM・HAIR が features.json と違う")
+    if f and str(f.get("tails") or "") != b.tails: bad.append("shape.py の TAILS が features.json の tails と違う")
     ear, have = str(f.get("ear", "")).strip(), "".join(sorted({"l" if b.pos[v][0] > 0 else "r" for p, t in b.tris if p == "ear" for v in t}))      # 立体にある耳
     if f and bool(ear) != bool(have) or (side := said(ear)) and side != have: bad.append("見える耳が features.json の ear と違う（shape.py の EARS か、features.json の ear を直す。両耳ともかくれるなら ear は空にする）")
     if x: bad.append(f"突き抜けている所が {len(x)} 組ある")
@@ -108,9 +109,9 @@ def problems(d, b):
 
 def pictures(d, b):
     import render
-    m = kit.mesh(b); big = dict(size=(400, 640), ppu=395, floor=22); around = (0, -32, -90, 180, 90)
+    m = kit.mesh(b); around = (0, -32, -90, 180, 90); W = kit.frame(m["tri"], (*around, -45), 395, 400); big = dict(size=(W, 640), ppu=395, floor=22)
     jobs = [{**m, **big, "deg": g, "lines": True} for g in around] + [{**m, **big, "deg": g, "mode": "inside", "el": e} for e in (0, 25) for g in (0, -45, -90, 180, 90)]
-    im = render.run(render.draw, jobs); name = lambda t, y=618: [(150 + 400 * i, y, s) for i, s in enumerate(t)]
+    im = render.run(render.draw, jobs); name = lambda t, y=618: [(W // 2 - 50 + W * i, y, s) for i, s in enumerate(t)]
     kit.save(kit.label(kit.row(im[:5]), [(16, 10, f"{len(b.tris)} triangles, {b.heads():.1f} heads tall")] + name(("front", "right front", "right side", "back", "left side"))), d / "shape.png")
     kit.save(kit.label(kit.column([kit.row(im[5:10]), kit.row(im[10:])]), [(16, 10, "red: you can see the inside")] + name(("front", "right front", "right side", "back", "left side"))), d / "shape_inside.png")
 
@@ -125,7 +126,7 @@ def show(d, b, s=None):
         for p, (a, _) in s.colours().items(): tint.update(dict.fromkeys({"hair": ("hair", "hairin"), "skirt": ("skirt", "hips")}.get(p, (p,)), a))
     m = kit.mesh(b)
     if s is not None: return s.show(m, tint, d / "shape_show.png")
-    im = render.run(render.draw, [{**m, "size": (400, 640), "ppu": 395, "floor": 22, "deg": g, "tint": tint} for g in (0, -32, -90, 180)])
+    W = kit.frame(m["tri"], (0, -32, -90), 395, 400); im = render.run(render.draw, [{**m, "size": (W, 640), "ppu": 395, "floor": 22, "deg": g, "tint": tint} for g in (0, -32, -90, 180)])
     if (d / "source.png").is_file():
         import numpy as np
         x = kit.picture(d / "source.png"); x.thumbnail((700, 640)); im = [np.array(x)] + im

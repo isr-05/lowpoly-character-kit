@@ -75,7 +75,7 @@ def shape(d, strict=True):
     """shape.py を読んで、体を組む。"""
     from body import Body, ShapeError
     m = module(d / "shape.py"); t = json.loads((ROOT / "prompts/polygons.json").read_text(encoding="utf-8"))["2.9"]; b = Body(t["target"], t["limit"])
-    for k, ok in (("BOTTOM", ("skirt", "trousers")), ("HAIR", ("short", "long")), ("EARS", ("", "right", "left", "both"))):
+    for k, ok in (("BOTTOM", ("skirt", "trousers")), ("HAIR", ("short", "long")), ("EARS", ("", "right", "left", "both")), ("TAILS", ("", "twin", "pony"))):
         if (v := getattr(m, k, ok[0])) not in ok: stop(f"shape.py の {k} に書けるのは " + "、".join(f'"{x}"' for x in ok) + f"（いまは {v!r}）")
     try:
         m.build(b); b.finish(strict)
@@ -85,7 +85,7 @@ def shape(d, strict=True):
         stop(f"{where(e, 'shape.py')}: 点がない: {e.args[0]}。点の名前を変えたら、その名前を使っている所を全部直す")
     except Exception as e:
         stop(f"{where(e, 'shape.py')}: {type(e).__name__}: {e}")
-    b.choice = (getattr(m, "BOTTOM", "skirt"), getattr(m, "HAIR", "short"))
+    b.choice = (getattr(m, "BOTTOM", "skirt"), getattr(m, "HAIR", "short")); b.tails = getattr(m, "TAILS", "")
     return b
 
 
@@ -93,6 +93,13 @@ def mesh(b):
     """描くときに渡す形: 面ごとの部品名と、3点の位置。"""
     import numpy as np
     return dict(parts=[p for p, _ in b.tris], tri=np.array([[b.pos[v] for v in t] for _, t in b.tris]))
+
+
+def frame(tri, degs, ppu, least):
+    """図の横幅（画素）。ふだんは least。髪などが左右にはみ出すときだけ広げる。"""
+    import numpy as np
+    from render import camera
+    P = np.asarray(tri).reshape(-1, 3); return max(least, 2 * int(np.ceil(max(np.abs(P @ camera(g)[0]).max() for g in degs) * ppu + 8)))
 
 
 def layout(b_or_choice, heads="2.9"):

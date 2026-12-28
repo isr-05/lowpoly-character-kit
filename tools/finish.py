@@ -52,11 +52,11 @@ def main(name, turn=True):
     if tex2.shape != tex.shape or (tex2 != tex).any() or np.abs(uv2 - uv).max() > .01: bad.append("色画像か、その貼り付け位置が違う")
     if "KHR_materials_unlit" not in mat.get("extensions", {}): bad.append("光の影響を受けない設定になっていない")
 
-    m = dict(parts=m["parts"], tri=tri, uv=uv2, tex=tex2, mode="color"); big = dict(size=(400, 640), ppu=395, floor=22); face = dict(size=(520, 520), ppu=760, floor=-int(760 * .855))
-    around = (0, -32, -90, 180, 90); jobs = [{**m, **big, "deg": g, "lines": l} for l in (False, True) for g in around] + [{**m, **face, "deg": g} for g in (0, -30, -60, 45)]
-    if turn: jobs += [{**m, "size": (300, 480), "ppu": 296, "floor": 16, "ss": 2, "deg": -7.5 * i} for i in range(48)]
+    m = dict(parts=m["parts"], tri=tri, uv=uv2, tex=tex2, mode="color"); around = (0, -32, -90, 180, 90); W = kit.frame(tri, around, 395, 400); big = dict(size=(W, 640), ppu=395, floor=22); face = dict(size=(520, 520), ppu=760, floor=-int(760 * .855))
+    jobs = [{**m, **big, "deg": g, "lines": l} for l in (False, True) for g in around] + [{**m, **face, "deg": g} for g in (0, -30, -60, 45)]
+    if turn: jobs += [{**m, "size": (kit.frame(tri, [-7.5 * i for i in range(48)], 296, 300), 480), "ppu": 296, "floor": 16, "ss": 2, "deg": -7.5 * i} for i in range(48)]
     im = render.run(render.draw, jobs)
-    kit.save(kit.label(kit.column([kit.row(im[:5]), kit.row(im[5:10])]), [(16, 10, f"{n} triangles, {b.heads():.1f} heads tall")] + [(150 + 400 * i, 618, t) for i, t in enumerate(("front", "right front", "right side", "back", "left side"))]), d / "finished.png")
+    kit.save(kit.label(kit.column([kit.row(im[:5]), kit.row(im[5:10])]), [(16, 10, f"{n} triangles, {b.heads():.1f} heads tall")] + [(W // 2 - 50 + W * i, 618, t) for i, t in enumerate(("front", "right front", "right side", "back", "left side"))]), d / "finished.png")
     kit.save(kit.row(im[10:14]), d / "finished_face.png")
     if turn:
         g = [Image.fromarray(x).quantize(256, method=Image.Quantize.FASTOCTREE) for x in im[14:]]; g[0].save(d / "finished_turn.gif", save_all=True, append_images=g[1:], duration=80, loop=0)

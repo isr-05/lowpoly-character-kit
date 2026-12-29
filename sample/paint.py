@@ -1,4 +1,4 @@
-"""見本の色。base/paint.py から作った例。"""
+"""完成例の色。base/paint.py から作った。"""
 C = dict(
     hair="6b4f4c", hair_shade="50393a", hair_light="a57667", skin="fed3ba", skin_shade="ecb59a", blush="f9a48f",
     eye_white="fff4ec", eye_shade="ecd2c6", iris_top="43271f", iris_mid="63392a", iris_low="cf8a35", iris_glow="e0a549", pupil="3a2019", light="fffaf4", glow="f3c98a", lash="3b2522", brow="5a3f3a", mouth="7a4a40",

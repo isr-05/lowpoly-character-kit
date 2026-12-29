@@ -74,7 +74,9 @@ def module(path):
 def shape(d, strict=True):
     """shape.py を読んで、体を組む。"""
     from body import Body, ShapeError
-    m = module(d / "shape.py"); t = json.loads((ROOT / "prompts/polygons.json").read_text(encoding="utf-8"))["2.9"]; b = Body(t["target"], t["limit"])
+    m = module(d / "shape.py"); t = json.loads((ROOT / "prompts/polygons.json").read_text(encoding="utf-8"))["2.9"]; top = getattr(m, "LIMIT", t["limit"])
+    if type(top) is not int or top < t["limit"]: stop(f"shape.py の LIMIT は、{t['limit']} か、それより大きい整数で書く（いまは {top!r}）")
+    b = Body(t["target"], top); b.free = t["limit"]      # free は、使う人に聞かずに使ってよい数
     for k, ok in (("BOTTOM", ("skirt", "trousers")), ("HAIR", ("short", "long")), ("EARS", ("", "right", "left", "both")), ("TAILS", ("", "twin", "pony"))):
         if (v := getattr(m, k, ok[0])) not in ok: stop(f"shape.py の {k} に書けるのは " + "、".join(f'"{x}"' for x in ok) + f"（いまは {v!r}）")
     try:
@@ -100,6 +102,12 @@ def frame(tri, degs, ppu, least):
     import numpy as np
     from render import camera
     P = np.asarray(tri).reshape(-1, 3); return max(least, 2 * int(np.ceil(max(np.abs(P @ camera(g)[0]).max() for g in degs) * ppu + 8)))
+
+
+def tall(tri, ppu, floor, least):
+    """図の縦の長さ（画素）。ふだんは least。飾りが上にはみ出すときだけ広げる。"""
+    import numpy as np
+    h = int(np.ceil(np.asarray(tri)[..., 2].max() * ppu + floor + 4)); return least if h <= least else h + 36      # 広げるときは、左上の文字の分も空ける
 
 
 def layout(b_or_choice, heads="2.9"):

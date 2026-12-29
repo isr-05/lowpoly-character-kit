@@ -1,4 +1,4 @@
-"""骨と動きを付けて、動く .glb を書き出す。骨の定義は rig.py（見本は sample/rig.py）。
+"""骨と動きを付けて、動く .glb を書き出す。骨の定義は rig.py（完成例は sample/rig.py）。
 
 python tools/rig.py sample       （--no-gif を付けると、動画を作らないぶん速い）
 できる物:
@@ -62,7 +62,7 @@ def main(name, gif=True):
     from PIL import Image
     import bones, painter, render
     d = kit.folder(name); title = d.name
-    if not (d / "rig.py").is_file(): kit.stop("rig.py がない。骨と動きがあるのは見本だけ。ほかのキャラで試すときは guide/rig.md を読む")
+    if not (d / "rig.py").is_file(): kit.stop("rig.py がない。骨と動きがあるのは完成例だけ。ほかのキャラで試すときは guide/rig.md を読む")
     r = load(d); m = r.m; bad = []
     try:
         uv, tex = painter.paint(r.b, kit.module(d / "paint.py").paint)

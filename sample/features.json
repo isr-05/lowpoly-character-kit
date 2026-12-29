@@ -1,5 +1,5 @@
 {
-  "_note": "書き方は guide/reference.md の「特徴の表」。値は英語、左右は本人から見た向き。ない物は \"\"。欄は消さない。colors は色番号の表、guessed は絵から分からず推測した欄の名前、left_out は作らない物。",
+  "_note": "書き方は guide/reference.md の「特徴の表」。値は英語、左右は本人から見た向き。ない物は \"\"。欄は消さない。colors は色番号の表、guessed は絵から分からず推測した欄の名前、left_out はお手本の絵に描かない物、extras は体の外へ出る飾りの覚え書き（guide/extras.md）。",
   "kind": "girl",
   "bottom": "skirt",
   "hair_length": "short",
@@ -32,5 +32,6 @@
     "shoes": "7a5146"
   },
   "guessed": ["hair", "top"],
-  "left_out": ""
+  "left_out": "",
+  "extras": ""
 }

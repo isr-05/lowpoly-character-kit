@@ -26,7 +26,7 @@ class ShapeError(ValueError):
 
 class Body:
     def __init__(self, target=256, limit=280):
-        self.target, self.limit = target, limit      # 目標の数と、超えたら止まる数
+        self.target, self.limit = target, limit      # 目安の数と、超えたら止まる数（shape.py の LIMIT）
         self.pos, self.part_of, self.tris = {}, {}, []      # tris は (部品, (点, 点, 点))
 
     # ---- 点
@@ -157,7 +157,7 @@ class Body:
         return c, sum(c.values())
 
     def finish(self, strict=True):
-        """使われていない点を捨て、面の向きをそろえ、数を確かめる。上限を超えたら止まる。"""
+        """使われていない点を捨て、面の向きをそろえ、数を確かめる。limit を超えたら止まる。"""
         area = lambda t: np.linalg.norm(np.cross(self.pos[t[1]] - self.pos[t[0]], self.pos[t[2]] - self.pos[t[0]]))
         if flat := [" ".join(t) for _, t in self.tris if area(t) < 1e-9]:
             raise ShapeError(f"つぶれて線になった面: {flat}")
@@ -168,7 +168,7 @@ class Body:
             del self.pos[n], self.part_of[n]
         c, n = self.count()
         if strict and n > self.limit:
-            raise ShapeError(f"ポリゴンが多すぎる: {n}（目標 {self.target}、上限 {self.limit}。上限より {n - self.limit} 多い）。部品ごとの数: " + "、".join(f"{PARTS[k][0]} {v}" for k, v in c.items()))
+            raise ShapeError(f"ポリゴンが {self.limit} より {n - self.limit} 多い（合計 {n}、目安 {self.target}）。check.py を動かして、直し方を見る。部品ごとの数: " + "、".join(f"{PARTS[k][0]} {v}" for k, v in c.items()))
         self._orient()
         return self
 

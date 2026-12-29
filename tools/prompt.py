@@ -29,10 +29,10 @@ def numbers(h, bottom, hair, ear, solid, tails=""):
     if tails:      # 房の分を足し、後ろ髪が減る分を引く。手と靴は、簡単な形にする
         k = T["tails"]; n["hair"] += k[tails] - k["less"][hair]; n.update({p: t["long"][p] for p in ("hands", "shoes") if p in t["long"]}); f.update(t.get("long_words", {}))
     n["ear"] *= 0 if not ear else 2 if "both" in ear.lower() else 1
-    if tails and bottom == "skirt" and sum(n.values()) > t["limit"]: n["skirt"] -= 4; f["skirt"] = f["skirt"].split(", with one extra fold")[0]      # 上限に収まらないときは、スカートの折れ目を省く
+    if tails and bottom == "skirt" and sum(n.values()) > t["limit"]: n["skirt"] -= 4; f["skirt"] = f["skirt"].split(", with one extra fold")[0]      # 聞かずに使ってよい数に収まらないときは、スカートの折れ目を省く
     if solid: n["solid"] = T["solid"]
-    if solid and sum(n.values()) > t["target"]:      # 両耳を出して目標を少し超えるのはよい。髪は減らさない
-        kit.stop(f"約{h}頭身では、突き出る飾りを立体にしない（足すと合計 {sum(n.values())}、目標 {t['target']}）。solid を空にして、painted に書く")
+    if solid and sum(n.values()) > t["target"]:      # 両耳を出して目安を少し超えるのはよい。髪は減らさない
+        kit.stop(f"features.json の solid は、約{h}頭身では使わないので空にする。角や羽など、体の外へ出る飾りは extras と left_out に書き、段3で立体にして足す（guide/extras.md）。平らな物は painted に書く")
     return n, f, t["heights"], t["target"]
 
 
@@ -45,10 +45,11 @@ def features(d):
         if c[k] not in ok: kit.stop(f"features.json の {k} は {' か '.join(ok)}")
     if empty := [k for k in MUST if not c[k].strip()]: kit.stop(f"features.json の空にできない欄: {'、'.join(empty)}")
     if (c.get("tails") or "") not in ("", *TAILS): kit.stop("features.json の tails は " + " か ".join(TAILS) + "。結んでいなければ空にする")
+    if str(c.get("extras") or "").strip() and not str(c.get("left_out") or "").strip(): kit.stop("features.json の extras に書いた飾りを、left_out にも英語で書く。お手本の絵を、飾りのない姿で描いてもらうため")
     if d.name != "sample":
         old = json.loads((kit.ROOT / "sample/features.json").read_text(encoding="utf-8"))
         if none := [k for k, v in (c.get("colors") or {"colors": ""}).items() if not str(v).strip()]: print(f"注意: features.json の colors に、空のままの欄がある: {'、'.join(none)}。色番号は tools/pick.py で絵から取れる")
-        if same := [k for k in (*MUST[1:], *MAY_BE_EMPTY) if c[k] and c[k] == old[k]]: print(f"注意: 見本の文のままの欄がある: {'、'.join(same)}")
+        if same := [k for k in (*MUST[1:], *MAY_BE_EMPTY) if c[k] and c[k] == old[k]]: print(f"注意: 完成例の文のままの欄がある: {'、'.join(same)}")
     return {**{k: c[k].strip().rstrip(".") for k in keys}, "tails": c.get("tails") or "", "left_out": str(c.get("left_out") or "").strip().rstrip(".")}
 
 
@@ -90,7 +91,7 @@ PASTE = """# 画像AIに貼る手順
 
 ## A. お手本の絵
 
-角ばった姿のキャラが、前・右前・右・後ろの4つの向きで、横に並んだ絵を描いてもらいます。見本は、キットの `sample` フォルダの `reference.png` です。
+角ばった姿のキャラが、前・右前・右・後ろの4つの向きで、横に並んだ絵を描いてもらいます。角や羽、帽子などの飾りは、あとで足すので、わざと描かないように頼んでいます。なくても、まちがいではありません。描いた例は、キットの `sample` フォルダの `reference.png` です。
 
 1. 画像AIで新しい会話を開く。
 2. `1-1_layout.png` を付け、そのあとで `1-2_character.png` を付ける。1枚ずつ付けると、順番をまちがえにくい。順番が逆だと、頭の大きさがくずれる。
@@ -106,7 +107,7 @@ PASTE = """# 画像AIに貼る手順
 
 お手本が決まると、作業のAIが `ask` フォルダに `2_parts.txt` と絵2枚を足します。それから始めます。
 
-色分けの絵は、髪や服の大きさを測るための絵です。髪は黄土色、服は青や紫のように、実際とは違う色で塗られます。めがねやボタン、模様も消えます。それで問題ありません。できあがりの3Dは、元のキャラの色になります。見本は、キットの `sample` フォルダの `parts.png` です。
+色分けの絵は、髪や服の大きさを測るための絵です。髪は黄土色、服は青や紫のように、実際とは違う色で塗られます。めがねやボタン、模様も消えます。それで問題ありません。できあがりの3Dは、元のキャラの色になります。描いた例は、キットの `sample` フォルダの `parts.png` です。
 
 1. 画像AIで新しい会話を開く。
 2. `2-1_reference.png` を付け、そのあとで `2-2_layout.png` を付ける。
@@ -132,6 +133,7 @@ def main(name, h="2.9"):
         for p in sorted(d.glob("parts*.png")): new = free(d, "unused_parts", ".png") + ".png"; p.rename(d / new); print(f"注意: お手本の絵が変わったので、前の色分けの絵 {p.name} の名前を {new} に変えた。色分けの絵も描き直す")
     w = lambda f, s: (o / f).write_text(s, encoding="utf-8", newline="\n")
     w("1_reference.txt", first); shutil.copyfile(lay, o / "1-1_layout.png"); shutil.copyfile(d / "source.png", o / "1-2_character.png"); w("how_to_paste.md", PASTE.format(ask=o, up=d, ref=free(d, "reference", ".png"), parts=free(d, "parts", ".png")))
+    if x := str(kit.features(d).get("extras") or "").strip(): print(f"飾り（extras）: {x}\nお手本の絵に描かない物（left_out）: {c['left_out']}\n  飾りが1つ残らず left_out にもあるかを見る。抜けていると、お手本の絵に描かれて、髪や服の寸法を測りまちがえる")
     ask = f"{o / '1_reference.txt'}\n  1枚目（直す絵）1-1_layout.png、2枚目（参考の絵）1-2_character.png\n  できた絵は {d / free(d, 'reference', '.png')}.png に。描き直すたびに、番号を増やす"
     if (d / "reference.png").is_file():
         print("お手本の絵は reference.png に決まっている。" + ("色分けの絵 parts.png もある" if (d / "parts.png").is_file() else "次は、色分けの絵"))

@@ -103,9 +103,10 @@ def chart_parts(img, m, figs, skip=()):
     return smooth(out, m)
 
 
-def model_parts(b, figs, W, H):
-    """立体を、お手本の人と同じ場所・縮尺で描いた、部品の番号の図。"""
+def model_parts(b, figs, W, H, extras=False):
+    """立体を、お手本の人と同じ場所・縮尺で描いた、部品の番号の図。extras=True なら、お手本に描いていない飾りを入れない。"""
     m = kit.mesh(b); out = np.full((H, W), -1)
+    if extras: keep = [p != "solid" for p in m["parts"]]; m = dict(parts=[p for p, k in zip(m["parts"], keep) if k], tri=m["tri"][keep])
     for q in figs:
         k = render.part_map(m["parts"], m["tri"], q["deg"], W, H, q["ppu"], H - q["floor"], q["cx"]); s = np.s_[:, q["l"]:q["r"]]; out[s] = k[s]
     return out
@@ -149,7 +150,7 @@ class Sheet:
                 if not self.bad: self.figs = figures(mask, lay, guide, ref); self.alike(self.figs, ref)
             except Unseen as e:                                  # 下敷きと同じ場所にいると見て進む
                 self.figs = figures(solid(guide), lay, guide, "layout"); self.notes.append(str(e).removeprefix("止まりました: ") + "（髪や服が白いせいなら、そのままでよい）")
-            if b and not self.bad: self.mask = mask; self.widen(); mask = self.mask; self.raw = model_parts(b, self.figs, self.W, self.H)
+            if b and not self.bad: self.mask = mask; self.widen(); mask = self.mask; self.raw = model_parts(b, self.figs, self.W, self.H, bool(c.get("extras")))
             self.mask = mask; return
         self.chart = load(d / chart, lay); m = solid(self.chart); self.ref_figs = figures(m, lay, guide, chart); self.alike(self.ref_figs, chart)
         if (a := d / "ask/2-1_reference.png").is_file() and not kit.same_picture(a, d / "reference.png"): self.bad.append("お手本の絵 reference.png が、色分けの絵を頼んだときの物と違う。prompt.py をもう一度動かして、色分けの絵も描き直す")
@@ -172,7 +173,7 @@ class Sheet:
         self.mask = mask | (self.at >= 0); both = figures(self.mask, lay, guide, "reference.png"); self.figs = [{**p, "l": q["l"], "r": q["r"]} if ok else q for p, q, ok in zip(alone, both, sure)]
         if not b: return
         self.widen()
-        self.raw = model_parts(b, self.figs, self.W, self.H); self.mine = np.array([IDS.index(MERGE.get(p, p)) for p in IDS] + [-1])[self.raw]; self.mine = smooth(self.mine, self.mine >= 0)
+        self.raw = model_parts(b, self.figs, self.W, self.H, bool(c.get("extras"))); self.mine = np.array([IDS.index(MERGE.get(p, p)) for p in IDS] + [-1])[self.raw]; self.mine = smooth(self.mine, self.mine >= 0)
         for p in CHART:                                          # 片方にだけある部品
             r, n = (self.ref == IDS.index(p)).sum(), (self.mine == IDS.index(p)).sum()
             if n == 0 and r > 1000: self.notes.append(f"お手本には{PARTS[p][0]}があるが、立体にはない")
@@ -266,6 +267,10 @@ class Sheet:
             out[p] = hexa(np.median(c[l >= a], 0)), hexa(np.median(c[l <= z], 0))
         return out
 
+    def crop(self, m):
+        """並べる図に入れる、上と下の端。飾りが高いときは、上を広げる。"""
+        return max(0, min(int(self.H * .10), *(int(q["floor"] - np.asarray(m["tri"])[..., 2].max() * q["ppu"]) - 36 for q in self.figs))), int(self.H * .90)
+
     def compare(self, m, path, parts=False):
         """上の段にお手本（parts=True なら、その色分けの絵）、中の段に立体、下の段に重ねた形を並べた図。重なりの割合を返す。"""
         W, H = self.W, self.H; low = np.full((H, W, 3), 255, np.uint8); mine = self.raw >= 0; mask = self.mask
@@ -276,7 +281,7 @@ class Sheet:
         for q in self.figs:
             s = np.s_[:, q["l"]:q["r"]]; k = mask[s]; fill[s] |= np.logical_or.accumulate(k, 1) & np.logical_or.accumulate(k[:, ::-1], 1)[:, ::-1] & np.logical_or.accumulate(k, 0) & np.logical_or.accumulate(k[::-1], 0)[::-1] & mine[s]
         over = np.full((H, W, 3), 255, np.uint8); over[fill & mine] = (214, 214, 214); over[fill & ~mine] = (224, 72, 60); over[mine & ~fill] = (70, 120, 220)
-        y0, y1 = int(H * .10), int(H * .90); top = self.chart if parts and self.chart is not None else self.img; h = y1 - y0
+        y0, y1 = self.crop(m); top = self.chart if parts and self.chart is not None else self.img; h = y1 - y0
         kit.save(kit.label(kit.column([x[y0:y1] for x in (top, low, over)], 255), [(12, 6, "reference"), (12, h + 6, "model"), (12, 2 * h + 6, "red: only in reference / blue: only in model")]), path)
         return (fill & mine).sum() / (fill | mine).sum()
 
@@ -286,7 +291,7 @@ class Sheet:
         jobs = [{**m, "size": (W, H), "ppu": q["ppu"], "floor": H - q["floor"], "cx": q["cx"], "deg": q["deg"], "bg": 255, "ss": 2, "tint": tint} for q in self.figs]
         for q, x in zip(self.figs, render.run(render.draw, jobs)):
             s = np.s_[:, q["l"]:q["r"]]; low[s] = x[s]
-        y0, y1 = int(H * .10), int(H * .90); kit.save(kit.label(kit.column([self.img[y0:y1], low[y0:y1]], 255), [(12, 6, "1  drawing by the image AI"), (12, y1 - y0 + 6, "2  3D shape so far (temporary colours)")]), path)
+        y0, y1 = self.crop(m); kit.save(kit.label(kit.column([self.img[y0:y1], low[y0:y1]], 255), [(12, 6, "1  drawing by the image AI"), (12, y1 - y0 + 6, "2  3D shape so far (temporary colours)")]), path)
 
     def close_up(self, m, path, k=900):
         """頭を拡大し、shape.py と同じ座標の目盛りを付けた図。上の段が正面（横 x、縦 z）、下の段が本人の右から（横 y、縦 z）。左から お手本、色分け、立体。"""

@@ -1,4 +1,4 @@
-"""見本の形。base/shape.py から作った例。256 ポリゴン。
+"""完成例の形。base/shape.py から作った。256 ポリゴン。
 
 もとの形（base/shape.py）から変えた所: 本人の右の耳を出した / 本人の左だけに、外へはねる毛先（flick）を足した / つむじ（whorl_b）を .002 高くした。
 
@@ -22,6 +22,7 @@ EARS = "right"            # 見える耳: "right"（本人の右） / "left"（�
 SIMPLE_HANDS = HAIR == "long" or TAILS != ""      # True: 両手 12 ポリゴン / False: 16
 SIMPLE_SHOES = HAIR == "long" or TAILS != ""      # True: 両靴 18 ポリゴン / False: 26
 FRONT_FOLD = True      # スカートの正面の板の折れ目。False にすると 4 ポリゴン空く
+LIMIT = 280           # ポリゴンの合計がこれを超えると止まる。使う人が「増やしてよい」と言ったときだけ書きかえる
 SLIM_SLEEVES = False      # True: 細くまっすぐな袖 / False: 袖口の上がふくらんだ袖。ポリゴンの数は同じ
 
 

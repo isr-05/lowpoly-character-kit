@@ -6,6 +6,8 @@
 |---|---|
 | <img src="sample/source.png" alt="元の絵" height="400"> | <img src="sample/finished_turn.gif" alt="できた3Dモデル" height="400"> |
 
+作った人: [@is_r05](https://x.com/is_r05)
+
 することは3つです。
 
 1. キットをダウンロードして、絵を入れる。
@@ -216,6 +218,8 @@ AGENTS.md と guide/rig.md を読んで、characters/名前 に骨組みと動�
 このキットの正式な条件は [LICENSE](LICENSE)（MIT-0、英語）にあります。
 
 道具、手順書、説明書は、AIと一緒に作りました。完成例の子の元の絵は画像AIで作りました。
+
+このキットの配布元・最新版: https://github.com/isr-05/lowpoly-character-kit
 
 ## できあがりを見せてもらえたら
 
